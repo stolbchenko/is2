@@ -1,13 +1,17 @@
-# build/ игнорируем, кроме готового WAR для деплоя через git
+# build/ игнорируем, кроме готовых архивов для деплоя через git
 build/*
 !build/libs/
 build/libs/*
 !build/libs/is1.war
+!build/libs/is1-hikari.rar
 .gradle/
 out/
 
 node_modules/
 src/main/frontend/dist/
+__pycache__/
+jmeter.log
+*.jtl
 
 # Собирается из фронтенда при сборке WAR
 src/main/webapp/assets/

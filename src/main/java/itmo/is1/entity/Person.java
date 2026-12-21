@@ -1,5 +1,6 @@
 package itmo.is1.entity;
 
+import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,6 +22,7 @@ import java.time.ZonedDateTime;
 
 @Entity
 @Table(name = "person")
+@Cacheable
 public class Person {
 
     @Id

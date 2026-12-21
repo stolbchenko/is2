@@ -5,6 +5,8 @@ import itmo.is1.entity.Location;
 import itmo.is1.entity.Person;
 import itmo.is1.entity.User;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.CacheRetrieveMode;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
@@ -17,6 +19,7 @@ import jakarta.persistence.criteria.Root;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @ApplicationScoped
@@ -24,12 +27,19 @@ public class PersonRepository {
 
     private static final Set<String> SORTABLE = Set.of(
             "id", "name", "creationDate", "eyeColor", "hairColor", "height", "nationality");
+    private static final Map<String, Object> BYPASS_L2 = Map.of(
+            "jakarta.persistence.cache.retrieveMode", CacheRetrieveMode.BYPASS,
+            "jakarta.persistence.cache.storeMode", CacheStoreMode.BYPASS);
 
     @PersistenceContext(unitName = "is1PU")
     private EntityManager em;
 
     public Person find(Integer id) {
         return em.find(Person.class, id);
+    }
+
+    public Person findForWrite(Integer id) {
+        return em.find(Person.class, id, BYPASS_L2);
     }
 
     public Person save(Person person) {
@@ -43,8 +53,7 @@ public class PersonRepository {
             em.persist(person.getCoordinates());
             em.persist(person.getLocation());
             em.persist(person);
-            // flush на каждой записи: иначе EclipseLink вставляет строки не в порядке файла
-            em.flush();
+            em.flush(); // Сохраняем порядок записей файла.
         }
     }
 
@@ -120,6 +129,26 @@ public class PersonRepository {
                 .setParameter("x", x)
                 .setParameter("y", y)
                 .getResultList();
+    }
+
+    public boolean hasPersonAt(Coordinates coordinates, Location location, Integer selfId) {
+        return hasPersonAtExcept(coordinates, location, selfId == null ? List.of() : List.of(selfId));
+    }
+
+    public boolean hasPersonAtExcept(Coordinates coordinates, Location location, List<Integer> excludedIds) {
+        String jpql = "SELECT p.id FROM Person p WHERE p.coordinates.x = :cx AND p.coordinates.y = :cy"
+                + " AND p.location.x = :lx AND p.location.y = :ly AND p.location.z = :lz";
+        if (!excludedIds.isEmpty()) {
+            jpql += " AND p.id NOT IN :excludedIds";
+        }
+        var query = em.createQuery(jpql, Integer.class)
+                .setParameter("cx", coordinates.getX()).setParameter("cy", coordinates.getY())
+                .setParameter("lx", location.getX()).setParameter("ly", location.getY())
+                .setParameter("lz", location.getZ());
+        if (!excludedIds.isEmpty()) {
+            query.setParameter("excludedIds", excludedIds);
+        }
+        return !query.setMaxResults(1).getResultList().isEmpty();
     }
 
     public List<Location> findLocationsByValue(double x, long y, double z) {
@@ -209,5 +238,14 @@ public class PersonRepository {
     public User saveUser(User user) {
         em.persist(user);
         return user;
+    }
+
+    /** UNIQUE логина уже есть в схеме: конкурентная регистрация возвращает false без ошибки транзакции. */
+    public boolean insertUserIfAbsent(String username, String passwordHash) {
+        return em.createNativeQuery("INSERT INTO app_user (username, password_hash) VALUES (?, ?)"
+                        + " ON CONFLICT (username) DO NOTHING")
+                .setParameter(1, username)
+                .setParameter(2, passwordHash)
+                .executeUpdate() == 1;
     }
 }

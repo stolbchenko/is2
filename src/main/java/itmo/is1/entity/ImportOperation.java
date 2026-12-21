@@ -36,6 +36,9 @@ public class ImportOperation {
     @Column(name = "file_name")
     private String fileName;
 
+    @Column(name = "storage_key")
+    private String storageKey;
+
     @Column(name = "started_at", nullable = false)
     private ZonedDateTime startedAt;
 
@@ -45,22 +48,25 @@ public class ImportOperation {
     protected ImportOperation() {
     }
 
-    private ImportOperation(User user, ImportStatus status, Integer addedCount, String fileName,
+    private ImportOperation(User user, ImportStatus status, Integer addedCount, String fileName, String storageKey,
                             ZonedDateTime startedAt, String errorMessage) {
         this.user = user;
         this.status = status;
         this.addedCount = addedCount;
         this.fileName = fileName;
+        this.storageKey = storageKey;
         this.startedAt = startedAt;
         this.errorMessage = errorMessage;
     }
 
-    public static ImportOperation success(User user, int addedCount, String fileName, ZonedDateTime startedAt) {
-        return new ImportOperation(user, ImportStatus.SUCCESS, addedCount, fileName, startedAt, null);
+    public static ImportOperation success(User user, int addedCount, String fileName, String storageKey,
+                                          ZonedDateTime startedAt) {
+        return new ImportOperation(user, ImportStatus.SUCCESS, addedCount, fileName, storageKey, startedAt, null);
     }
 
-    public static ImportOperation failure(User user, String errorMessage, String fileName, ZonedDateTime startedAt) {
-        return new ImportOperation(user, ImportStatus.FAILED, null, fileName, startedAt, errorMessage);
+    public static ImportOperation failure(User user, String errorMessage, String fileName, String storageKey,
+                                          ZonedDateTime startedAt) {
+        return new ImportOperation(user, ImportStatus.FAILED, null, fileName, storageKey, startedAt, errorMessage);
     }
 
     public Integer getId() {
@@ -81,6 +87,10 @@ public class ImportOperation {
 
     public String getFileName() {
         return fileName;
+    }
+
+    public String getStorageKey() {
+        return storageKey;
     }
 
     public ZonedDateTime getStartedAt() {

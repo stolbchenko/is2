@@ -26,7 +26,15 @@ public class ApiException extends RuntimeException {
     }
 
     public static ApiException concurrencyFailure(String message) {
+        return serviceUnavailable(message);
+    }
+
+    public static ApiException serviceUnavailable(String message) {
         return new ApiException(null, message, Response.Status.SERVICE_UNAVAILABLE.getStatusCode());
+    }
+
+    public static ApiException notFound(String field, String message) {
+        return new ApiException(field, message, Response.Status.NOT_FOUND.getStatusCode());
     }
 
     public static ApiException accessDenied(String message) {

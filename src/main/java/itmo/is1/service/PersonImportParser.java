@@ -17,10 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Разбирает файл импорта: JSON-массив записей {@link PersonImportRecord}.
- * Проверяет только структуру файла; ограничения предметной области проверяет {@link PersonService}.
- */
+
 public final class PersonImportParser {
 
     public static final String FORMAT_ERROR = "Файл не соответствует формату импорта, ни один объект не создан";

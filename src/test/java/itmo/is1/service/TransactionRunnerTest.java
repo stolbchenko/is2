@@ -77,6 +77,11 @@ class TransactionRunnerTest {
             }
 
             @Override
+            void useReadCommittedIsolation() {
+                log.add("read committed");
+            }
+
+            @Override
             void pause(int attempt) {
                 log.add("pause");
             }
@@ -138,7 +143,7 @@ class TransactionRunnerTest {
         // а LocalXAException → ResourceException → PSQLException(40001) — в suppressed
         RollbackException onCommit = new RollbackException("ARJUNA016053: Could not commit transaction.");
         Exception localXa = new Exception("IJ001156: Could not commit local transaction",
-                new Exception("SQLException", new SQLException(
+                new SQLException("SQLException", new SQLException(
                         "could not serialize access due to read/write dependencies among transactions", "40001")));
         onCommit.addSuppressed(localXa);
         commitFailures.add(onCommit);
@@ -243,5 +248,60 @@ class TransactionRunnerTest {
     void runnableOverloadUsesSameTransaction() {
         runner.serializable(() -> log.add("work"));
         assertEquals(List.of("begin", "isolation", "work", "commit"), log);
+    }
+
+    @Test
+    void readCommittedSetsIsolationBeforeWorkAndCommits() {
+        String result = runner.readCommitted(() -> {
+            log.add("work");
+            return "ok";
+        });
+
+        assertEquals("ok", result);
+        assertEquals(List.of("begin", "read committed", "work", "commit"), log);
+    }
+
+    @Test
+    void readCommittedRollsBackBusinessErrorsWithoutRetry() {
+        ApiException error = ApiException.validation("username", "Пользователь уже существует");
+        assertSame(error, assertThrows(ApiException.class, () -> runner.readCommitted(() -> {
+            log.add("work");
+            throw error;
+        })));
+        assertEquals(List.of("begin", "read committed", "work", "rollback"), log);
+    }
+
+    @Test
+    void readCommittedRetriesOptimisticConflictInANewTransaction() {
+        AtomicInteger attempts = new AtomicInteger();
+        assertEquals(2, runner.readCommitted(() -> {
+            log.add("work");
+            if (attempts.incrementAndGet() == 1) {
+                throw new jakarta.persistence.OptimisticLockException();
+            }
+            return attempts.get();
+        }));
+        assertEquals(List.of("begin", "read committed", "work", "rollback", "pause",
+                "begin", "read committed", "work", "commit"), log);
+    }
+
+    @Test
+    void readCommittedRetriesCommitConflictsUsingReadCommittedAgain() {
+        RollbackException onCommit = new RollbackException("конфликт при коммите");
+        onCommit.initCause(new jakarta.persistence.OptimisticLockException());
+        commitFailures.add(onCommit);
+        AtomicInteger attempts = new AtomicInteger();
+
+        runner.readCommitted(() -> attempts.incrementAndGet());
+
+        assertEquals(2, attempts.get());
+        assertEquals(List.of("begin", "read committed", "commit", "pause",
+                "begin", "read committed", "commit"), log);
+    }
+
+    @Test
+    void readCommittedRunnableOverloadUsesSameTransaction() {
+        runner.readCommitted(() -> log.add("work"));
+        assertEquals(List.of("begin", "read committed", "work", "commit"), log);
     }
 }

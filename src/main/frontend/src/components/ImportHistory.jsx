@@ -29,6 +29,24 @@ export default function ImportHistory() {
   const [size, setSize] = useState(10);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [downloadError, setDownloadError] = useState(null);
+
+  const download = async (id) => {
+    setDownloadError(null);
+    try {
+      const { content, name } = await api.downloadImportFile(id);
+      const url = URL.createObjectURL(content);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setDownloadError(e.message);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +91,7 @@ export default function ImportHistory() {
       </div>
 
       {error && <div className="banner">{error}</div>}
+      {downloadError && <div className="banner" role="alert">{downloadError}</div>}
 
       <div className="table-wrap">
         <table>
@@ -102,7 +121,14 @@ export default function ImportHistory() {
                 <td>{op.username}</td>
                 <td>{op.status === 'SUCCESS' ? op.addedCount : '—'}</td>
                 <td>{new Date(op.startedAt).toLocaleString('ru-RU')}</td>
-                <td>{op.fileName ?? '—'}</td>
+                <td>
+                  {op.fileName ?? '—'}
+                  {op.fileAvailable && (
+                    <button type="button" onClick={() => download(op.id)} aria-label={`Скачать файл операции ${op.id}`}>
+                      Скачать
+                    </button>
+                  )}
+                </td>
                 <td className="wrap"><ErrorDetails message={op.errorMessage} /></td>
               </tr>
             ))}

@@ -74,8 +74,23 @@ class InMemoryPersonRepository extends PersonRepository {
     }
 
     @Override
+    public synchronized boolean insertUserIfAbsent(String username, String passwordHash) {
+        if (findUserByUsername(username) != null) {
+            return false;
+        }
+        User user = addUser(username);
+        user.setPasswordHash(passwordHash);
+        return true;
+    }
+
+    @Override
     public Person find(Integer id) {
         return persons.stream().filter(p -> p.getId().equals(id)).findFirst().orElse(null);
+    }
+
+    @Override
+    public Person findForWrite(Integer id) {
+        return find(id);
     }
 
     /** Как {@code LOWER(TRIM(p.name))} в PostgreSQL: TRIM срезает только пробелы, но не табуляцию и т. п. */
@@ -97,6 +112,19 @@ class InMemoryPersonRepository extends PersonRepository {
     }
 
     @Override
+    public boolean hasPersonAt(Coordinates c, Location l, Integer selfId) {
+        return hasPersonAtExcept(c, l, selfId == null ? List.of() : List.of(selfId));
+    }
+
+    @Override
+    public boolean hasPersonAtExcept(Coordinates c, Location l, List<Integer> excludedIds) {
+        return persons.stream().anyMatch(p -> !excludedIds.contains(p.getId())
+                && p.getCoordinates().getX() == c.getX() && p.getCoordinates().getY().doubleValue() == c.getY()
+                && p.getLocation().getX().doubleValue() == l.getX() && p.getLocation().getY() == l.getY()
+                && p.getLocation().getZ().doubleValue() == l.getZ());
+    }
+
+    @Override
     public List<Location> findLocationsByValue(double x, long y, double z) {
         return locations.stream().filter(l -> l.getX() == x && l.getY() == y && l.getZ() == z).toList();
     }
@@ -111,7 +139,7 @@ class InMemoryPersonRepository extends PersonRepository {
         return locations.stream().filter(l -> l.getId().equals(id)).findFirst().orElse(null);
     }
 
-    /** Версия (@Version) — как у EclipseLink: 1 при вставке, +1 при каждом изменении. */
+    /** Версия (@Version): 1 при вставке, +1 при каждом изменении. */
     @Override
     public Person save(Person person) {
         setField(person, "version", 1);

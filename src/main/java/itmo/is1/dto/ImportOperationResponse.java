@@ -11,6 +11,7 @@ public record ImportOperationResponse(
         String username,
         Integer addedCount,
         String fileName,
+        boolean fileAvailable,
         String startedAt,
         String errorMessage
 ) {
@@ -22,6 +23,7 @@ public record ImportOperationResponse(
                 operation.getUser().getUsername(),
                 operation.getAddedCount(),
                 operation.getFileName(),
+                operation.getStorageKey() != null,
                 operation.getStartedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
                 operation.getErrorMessage());
     }

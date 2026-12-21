@@ -8,31 +8,29 @@ unzip wildfly-31.0.1.Final.zip -d ~/
 export WILDFLY_HOME=~/wildfly-31.0.1.Final
 ```
 
-## 2. Модуль EclipseLink
+## 2. JPA и L2-кэш
 
-WildFly по умолчанию использует Hibernate, поэтому EclipseLink подключается как модуль сервера.
+Приложение использует EclipseLink 4.0.2 и Infinispan из WildFly 31. Для одноузлового
+запуска подходит профиль `standalone.xml`. Установите EclipseLink в модуль WildFly:
 
 ```bash
-MODULE_DIR=$WILDFLY_HOME/modules/system/layers/base/org/eclipse/persistence/main
-mkdir -p "$MODULE_DIR"
-
-curl -L -o "$MODULE_DIR/eclipselink.jar" \
-  https://repo1.maven.org/maven2/org/eclipse/persistence/eclipselink/4.0.2/eclipselink-4.0.2.jar
-
+MODULE_DIR="$WILDFLY_HOME/modules/system/layers/base/org/eclipse/persistence/main"
+curl -fL -o "$MODULE_DIR/eclipselink.jar" \
+  https://repo.maven.apache.org/maven2/org/eclipse/persistence/eclipselink/4.0.2/eclipselink-4.0.2.jar
 cp wildfly/eclipselink-module.xml "$MODULE_DIR/module.xml"
 ```
 
-Затем в `$WILDFLY_HOME/modules/system/layers/base/org/jboss/as/jpa/spi/main/module.xml`
-убедиться, что модуль экспортируется (в WildFly 31 это уже так по умолчанию).
+Адаптер EclipseLink для WildFly (`jipijapa-eclipselink-31.0.1.Final.jar`) уже находится в
+этом модуле. Настройки хранения и команды переключения логирования приведены в
+[отчёте по L2-кэшу](L2Cache.md).
 
-## 3. Драйвер PostgreSQL
+## 3. Драйвер PostgreSQL для JMeter
+
+Приложение получает драйвер из `is1-hikari.rar`. Для JMeter нужен отдельный JAR. Его
+можно взять из архива после `gradle war`:
 
 ```bash
-DRIVER_DIR=$WILDFLY_HOME/modules/system/layers/base/org/postgresql/main
-mkdir -p "$DRIVER_DIR"
-curl -L -o "$DRIVER_DIR/postgresql.jar" \
-  https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar
-cp wildfly/postgresql-module.xml "$DRIVER_DIR/module.xml"
+unzip -j build/libs/is1-hikari.rar 'postgresql-*.jar' -d build/jmeter
 ```
 
 ## 4. Локальная БД
@@ -41,32 +39,76 @@ cp wildfly/postgresql-module.xml "$DRIVER_DIR/module.xml"
 docker compose up -d
 ```
 
-Поднимает PostgreSQL на 5432 с базой `studs` и применяет `src/main/resources/schema.sql`.
+Поднимает PostgreSQL с базой `studs` на порту хоста `55432` и применяет `src/main/resources/schema.sql`.
+Сервис `s3` поднимает S3-совместимый SeaweedFS 4.58 на `127.0.0.1:9000` и создаёт
+приватный бакет `is1-imports`. Объекты хранятся в отдельном Docker-томе.
+Если PostgreSQL уже запущен, достаточно `docker compose up -d s3`.
+
+Для запуска без Docker установите [SeaweedFS 4.58](https://github.com/seaweedfs/seaweedfs/releases/tag/4.58), поместите исполняемый файл `weed` в PATH и выполните из корня проекта:
+
+```bash
+mkdir -p s3-data.local
+AWS_ACCESS_KEY_ID=is1local AWS_SECRET_ACCESS_KEY=is1local-storage-password S3_BUCKET=is1-imports \
+  weed mini -dir=./s3-data.local -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3.port=9000
+```
+
+Хранилище использует тот же локальный адрес и бакет, что и сервис Compose. Данные этого варианта сохраняются в каталоге `s3-data.local`.
 
 ## 5. Datasource и секреты
 
-Пароль БД и секрет JWT **не хранятся в репозитории** — они передаются переменными окружения.
+Перед запуском WildFly задайте параметры подключения и секрет JWT. Ниже используются
+учётные данные локальной базы из `docker-compose.yml`.
 
 ```bash
-export IS1_DB_HOST=localhost
+export IS1_DB_JDBC_URL=jdbc:postgresql://localhost:55432/studs
 export IS1_DB_USER=is1
 export IS1_DB_PASSWORD=is1pass
 export IS1_JWT_SECRET=$(openssl rand -hex 32)
+export IS1_S3_ENDPOINT=http://127.0.0.1:9000
+export IS1_S3_BUCKET=is1-imports
+export AWS_REGION=us-east-1
+export AWS_ACCESS_KEY_ID=is1local
+export AWS_SECRET_ACCESS_KEY=is1local-storage-password
 
 $WILDFLY_HOME/bin/standalone.sh
 ```
 
-В отдельном терминале зарегистрировать драйвер и datasource:
+Datasource `java:jboss/datasources/Is1HikariDS` регистрируется при развёртывании `is1-hikari.rar`.
+Параметры пула описаны в [отчёте](Readme.md).
+
+Указанные ключи предназначены для локального SeaweedFS. При замене ключей передайте одинаковые
+`AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` Docker Compose и WildFly. Для Amazon S3 уберите
+`IS1_S3_ENDPOINT`, задайте имя существующего приватного бакета и его регион. SDK использует
+стандартную цепочку учётных данных AWS. Для другого S3-совместимого сервиса задайте его URL
+в `IS1_S3_ENDPOINT`. Для MinIO укажите URL его S3 API, а бакет создайте заранее. Приложению нужен
+доступ `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` и `s3:PutObjectTagging` к `imports/*`.
+Для физического удаления при откате используйте выделенный приватный бакет без версионирования
+и Object Lock, как в локальном развёртывании.
+
+### Транзакция импорта
+
+До обновления приложения повторно примените `src/main/resources/schema.sql`, чтобы создать или
+обновить журнал координатора `pending_import_file`. Реализация собственного двухфазного коммита,
+поведение при сбоях и сценарии защиты описаны в [TwoPhaseCommit.md](TwoPhaseCommit.md).
+
+### Журнал S3
+
+Откройте журнал WildFly, загрузите файл и нажмите «Скачать» в строке истории импорта.
 
 ```bash
-$WILDFLY_HOME/bin/jboss-cli.sh --connect --file=wildfly/datasource.cli
+tail -n 0 -f "$WILDFLY_HOME/standalone/log/server.log" | grep -E 'S3 \||2PC \|'
 ```
+
+На уровне `INFO` сообщение «Файл сохранён» подтверждает подготовку файла в S3. «Фаза COMMIT подтверждена» означает установку тега `COMMITTED` после фиксации решения в БД. «Файл прочитан» означает, что приложение получило байты из хранилища. Обе строки содержат бакет, ключ объекта и число байтов. Ключ совпадает с `import_operation.storage_key` и позволяет сопоставить события даже у файлов с одинаковыми именами. Статус обработки самого JSON виден в таблице истории.
+
+На уровне `WARNING` сообщение «Файл отсутствует» соответствует ответу приложения `404`. При сбое записи или чтения приложение возвращает `503`. Журнал указывает операцию и код ответа S3 либо тип ошибки клиента, например `ConnectException`. В сообщения приложения попадают только технические сведения об операции.
 
 ## 6. Сборка и деплой
 
 ```bash
 gradle war
-cp build/libs/is1.war $WILDFLY_HOME/standalone/deployments/
+"$WILDFLY_HOME/bin/jboss-cli.sh" --connect --command='deploy build/libs/is1-hikari.rar --force'
+"$WILDFLY_HOME/bin/jboss-cli.sh" --connect --command='deploy build/libs/is1.war --force'
 ```
 
 Приложение доступно на <http://localhost:8080/is1/>.
@@ -110,8 +152,8 @@ SELECT id, username FROM app_user WHERE role = 'ADMIN' ORDER BY id;
 
 `schema.sql` можно применять повторно: если БД создана до появления ролей, истории и оптимистической
 блокировки, он добавит колонки `app_user.role`, `person.version` (существующим объектам — версия 1) и таблицу
-`import_operation`, не трогая данные. **После обновления приложения схему нужно применить повторно** —
-без колонки `person.version` сервер не сможет читать объекты.
+`import_operation`, не трогая данные. До обновления приложения примените схему повторно.
+Она добавит `import_operation.storage_key` для скачивания файлов и таблицу `pending_import_file` для восстановления импорта.
 
 ```bash
 docker exec -i is1-postgres psql -U is1 -d studs < src/main/resources/schema.sql
@@ -120,13 +162,14 @@ docker exec -i is1-postgres psql -U is1 -d studs < src/main/resources/schema.sql
 ## 8. Нагрузочный сценарий (JMeter)
 
 Сценарий одновременной работы нескольких пользователей и обоснование уровней изоляции
-транзакций — в [`jmeter/README.md`](jmeter/README.md).
+транзакций — в [`jmeter/README.md`](jmeter/README.md). Сверка результатов параллельного импорта с S3 и сценарий защиты — в [Concurrent2PC.md](Concurrent2PC.md).
 
 ```bash
-jmeter -n -t jmeter/is1-concurrency.jmx -Jthreads=10 \
-    -Juser.classpath=$HOME/wildfly-31.0.1.Final/modules/system/layers/base/org/postgresql/main/postgresql.jar \
+jmeter -n -t jmeter/is1-concurrency.jmx \
+    -Juser.classpath="$PWD/build/jmeter/postgresql-42.7.14.jar" \
+    -JdbPassword=is1pass \
     -l results.jtl
-python3 jmeter/summary.py results.jtl
+python3 jmeter/summarize_results.py results.jtl
 ```
 
 Сценарий сам назначает роль ADMIN двум пользователям через JDBC, поэтому нужен драйвер PostgreSQL
@@ -144,10 +187,8 @@ Vite поднимает дев-сервер и проксирует `/is1/api` �
 
 ## 10. Сдача на кафедральный сервер
 
-По ТЗ подключение идёт напрямую через хост `pg` (без переопределения `IS1_DB_HOST` —
-это значение по умолчанию в `wildfly/datasource.cli`). Если WildFly развёрнут прямо
-на кафедральном сервере (например, на helios рядом с `pg`), туннель не нужен —
-`pg` резолвится напрямую внутри сети кафедры.
+На кафедральном сервере задайте `IS1_DB_JDBC_URL=jdbc:postgresql://pg:5432/studs`
+и передайте `IS1_DB_USER` и `IS1_DB_PASSWORD` для выданной учётной записи.
 
 Если разворачиваете и проверяете локально, `pg` извне сети кафедры недоступен —
 тогда пробрасываем порт туннелем и явно подменяем хост на `localhost`:
@@ -157,7 +198,7 @@ ssh -L 5432:pg:5432 s467604@helios.cs.ifmo.ru
 ```
 
 ```bash
-export IS1_DB_HOST=localhost
+export IS1_DB_JDBC_URL=jdbc:postgresql://localhost:5432/studs
 export IS1_DB_USER=s467604
 export IS1_DB_PASSWORD='<пароль от helios>'
 ```

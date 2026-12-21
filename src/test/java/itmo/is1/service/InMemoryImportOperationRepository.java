@@ -14,6 +14,16 @@ class InMemoryImportOperationRepository extends ImportOperationRepository {
     final List<ImportOperation> saved = new ArrayList<>();
 
     @Override
+    public ImportOperation find(Integer id) {
+        return saved.stream().filter(operation -> operation.getId().equals(id)).findFirst().orElse(null);
+    }
+
+    @Override
+    public ImportOperation findByStorageKey(String key) {
+        return saved.stream().filter(operation -> key.equals(operation.getStorageKey())).findFirst().orElse(null);
+    }
+
+    @Override
     public ImportOperation save(ImportOperation operation) {
         InMemoryPersonRepository.setId(operation, saved.size() + 1);
         saved.add(operation);

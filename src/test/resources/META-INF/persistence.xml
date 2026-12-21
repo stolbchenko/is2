@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+    <persistence-unit name="is1TestPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.eclipse.persistence.jpa.PersistenceProvider</provider>
+        <class>itmo.is1.entity.Person</class>
+        <class>itmo.is1.entity.Coordinates</class>
+        <class>itmo.is1.entity.Location</class>
+        <class>itmo.is1.entity.User</class>
+        <class>itmo.is1.entity.PersonChange</class>
+        <class>itmo.is1.entity.ImportOperation</class>
+        <class>itmo.is1.entity.ZonedDateTimeConverter</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+        <shared-cache-mode>NONE</shared-cache-mode>
+        <properties>
+            <property name="eclipselink.target-database" value="PostgreSQL"/>
+            <property name="eclipselink.weaving" value="false"/>
+            <property name="eclipselink.ddl-generation" value="none"/>
+            <property name="eclipselink.logging.level" value="OFF"/>
+            <property name="jakarta.persistence.validation.mode" value="NONE"/>
+        </properties>
+    </persistence-unit>
+</persistence>

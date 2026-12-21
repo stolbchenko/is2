@@ -28,15 +28,11 @@ public class AuthService {
         }
         String passwordHash = BCrypt.hashpw(password, BCrypt.gensalt());
 
-        // SERIALIZABLE: при одновременной регистрации одного имени второй получит «уже существует», а не 500 от UNIQUE
-        transactions.serializable(() -> {
-            if (repository.findUserByUsername(username) != null) {
+        // ON CONFLICT использует существующий UNIQUE логина, включая конкурентную регистрацию.
+        transactions.readCommitted(() -> {
+            if (!repository.insertUserIfAbsent(username, passwordHash)) {
                 throw ApiException.validation("username", "Пользователь с таким именем уже существует");
             }
-            User user = new User();
-            user.setUsername(username);
-            user.setPasswordHash(passwordHash);
-            repository.saveUser(user);
         });
 
         return jwtService.issue(username);

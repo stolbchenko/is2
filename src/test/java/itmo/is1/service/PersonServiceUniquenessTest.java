@@ -119,26 +119,35 @@ class PersonServiceUniquenessTest {
     }
 
     @Test
-    void createRejectsDuplicateNewCoordinatesAndLocation() {
+    void createAllowsRepeatedCoordinatesButRejectsDuplicateNewLocation() {
         repository.addCoordinates(1, 2);
         repository.addLocation(3, 4, 5);
 
-        assertEquals("coordX", assertThrows(ApiException.class,
-                () -> service.create(newPerson("Анна", "1,0", "2", "9", "9", "9"))).getField());
+        Person anna = service.create(newPerson("Анна", "1,0", "2", "9", "9", "9"));
         assertEquals("locX", assertThrows(ApiException.class,
                 () -> service.create(newPerson("Борис", "8", "8", "3", "4", "5"))).getField());
-        assertEquals(List.of(), repository.persons);
+        assertEquals(List.of(anna), repository.persons);
     }
 
     @Test
-    void existingCoordinatesAndLocationCanBeShared() {
+    void rejectsSamePositionAcrossUsersButAllowsCoordinatesInAnotherLocation() {
         Person anna = repository.addPerson("Анна", alice);
+        User bob = repository.addUser("bob");
+        service.currentUser.setUsername("bob");
+        Integer coordinatesId = anna.getCoordinates().getId();
+        Integer locationId = anna.getLocation().getId();
+        assertEquals(409, assertThrows(ApiException.class,
+                () -> service.create(withExisting(anna, "Борис", coordinatesId, locationId))).getStatus());
 
-        Person boris = service.create(withExisting(anna, "Борис",
-                anna.getCoordinates().getId(), anna.getLocation().getId()));
+        Integer otherLocationId = repository.addLocation(20, 20, 20).getId();
+        Person boris = service.create(withExisting(anna, "Борис", coordinatesId, otherLocationId));
 
         assertEquals(anna.getCoordinates(), boris.getCoordinates());
-        assertEquals(anna.getLocation(), boris.getLocation());
+        assertEquals(bob, boris.getOwner());
+        assertEquals(409, assertThrows(ApiException.class,
+                () -> service.update(boris.getId(), withExisting(boris, "Борис", coordinatesId, locationId)))
+                .getStatus());
+        assertEquals(otherLocationId, boris.getLocation().getId());
     }
 
     @Test
@@ -213,7 +222,6 @@ class PersonServiceUniquenessTest {
                 record("C", "3", "3", "1", "1", "1,0"))));
 
         assertEquals(List.of(
-                "Запись №2: координаты (1; 1) уже заданы в записи №1, координаты должны быть уникальны",
                 "Запись №3: локация (1; 1; 1) уже задана в записи №1, локации должны быть уникальны"),
                 e.getErrors());
     }

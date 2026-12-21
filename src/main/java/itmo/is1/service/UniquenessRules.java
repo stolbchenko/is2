@@ -8,23 +8,22 @@ import itmo.is1.repository.PersonRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
-/**
- * Ограничения уникальности проверяются только здесь, в БД их нет (требование ЛР2): имя без учёта
- * регистра и невидимых символов по краям, значения новых координат и новой локации.
- */
+/** Уникальность имени, новой локации и позиции внутри локации проверяется в бизнес-логике. */
 @ApplicationScoped
 public class UniquenessRules {
 
     @Inject
     PersonRepository repository;
 
-    /** {@code selfId} — ID изменяемого объекта, чтобы он не конфликтовал сам с собой; null при создании. */
     public void requireUniqueName(String name, Integer selfId) {
         if (name == null || cleanName(name).isEmpty()) {
             return;
@@ -37,11 +36,29 @@ public class UniquenessRules {
                 });
     }
 
-    public void requireUniqueCoordinates(Coordinates coordinates) {
-        List<Coordinates> existing = repository.findCoordinatesByValue(coordinates.getX(), coordinates.getY());
-        if (!existing.isEmpty()) {
-            throw ApiException.conflict("coordX", coordinatesTaken(coordinates, existing.get(0)));
+    public void requireUniquePosition(Coordinates coordinates, Location location, Integer selfId) {
+        if (repository.hasPersonAt(coordinates, location, selfId)) {
+            throw positionTaken(coordinates, location);
         }
+    }
+
+    public record Position(Coordinates coordinates, Location location) {
+    }
+
+    /** Проверяем итоговые позиции всей перепривязки до изменения управляемых JPA-сущностей. */
+    public void requireUniqueReassignments(Map<Person, Position> replacements, Integer deletedId) {
+        List<Integer> excludedIds = new ArrayList<>();
+        excludedIds.add(deletedId);
+        replacements.keySet().forEach(person -> excludedIds.add(person.getId()));
+        Set<PositionKey> positions = new HashSet<>();
+        replacements.forEach((person, position) -> {
+            Coordinates c = position.coordinates();
+            Location l = position.location();
+            if (!positions.add(PositionKey.of(c, l))
+                    || repository.hasPersonAtExcept(c, l, excludedIds)) {
+                throw positionTaken(c, l);
+            }
+        });
     }
 
     public void requireUniqueLocation(Location location) {
@@ -52,13 +69,10 @@ public class UniquenessRules {
         }
     }
 
-    /**
-     * Проверяет записи импорта и между собой, и с уже существующими объектами.
-     * {@code persons} — номер записи в файле → построенный (ещё не сохранённый) объект.
-     */
+
     public void checkImport(Map<Integer, Person> persons, BiConsumer<Integer, String> errors) {
         Map<String, Integer> names = new HashMap<>();
-        Map<CoordinatesKey, Integer> coordinates = new HashMap<>();
+        Map<PositionKey, Integer> positions = new HashMap<>();
         Map<LocationKey, Integer> locations = new HashMap<>();
 
         persons.forEach((recordNo, person) -> {
@@ -71,15 +85,15 @@ public class UniquenessRules {
             }
 
             Coordinates c = person.getCoordinates();
-            Integer sameCoordinates = coordinates.putIfAbsent(CoordinatesKey.of(c), recordNo);
-            if (sameCoordinates != null) {
-                errors.accept(recordNo, "координаты " + format(c) + " уже заданы в записи №" + sameCoordinates
-                        + ", координаты должны быть уникальны");
+            Location l = person.getLocation();
+            Integer samePosition = positions.putIfAbsent(PositionKey.of(c, l), recordNo);
+            if (samePosition != null) {
+                errors.accept(recordNo, "координаты " + format(c) + " в локации " + format(l)
+                        + " уже заняты в записи №" + samePosition);
             } else {
-                runCheck(recordNo, errors, () -> requireUniqueCoordinates(c));
+                runCheck(recordNo, errors, () -> requireUniquePosition(c, l, null));
             }
 
-            Location l = person.getLocation();
             Integer sameLocation = locations.putIfAbsent(LocationKey.of(l), recordNo);
             if (sameLocation != null) {
                 errors.accept(recordNo, "локация " + format(l) + " уже задана в записи №" + sameLocation
@@ -98,11 +112,7 @@ public class UniquenessRules {
         }
     }
 
-    /**
-     * Имя без пробельных, управляющих и невидимых символов по краям. В таком виде имя сохраняется
-     * в БД, поэтому SQL-сравнение {@code LOWER(TRIM(name))} и сравнение в Java совпадают. Обычного
-     * {@link String#trim()} мало: он не срезает неразрывный пробел, а SQL {@code TRIM} — табуляцию.
-     */
+
     public static String cleanName(String name) {
         if (name == null) {
             return null;
@@ -134,9 +144,9 @@ public class UniquenessRules {
                 + "), имена должны быть уникальны";
     }
 
-    private static String coordinatesTaken(Coordinates value, Coordinates existing) {
-        return "Координаты " + format(value) + " уже существуют (ID " + existing.getId()
-                + ") — выберите их из списка существующих";
+    private static ApiException positionTaken(Coordinates coordinates, Location location) {
+        return ApiException.conflict("coordX", "Координаты " + format(coordinates)
+                + " уже заняты в локации " + format(location));
     }
 
     private static String locationTaken(Location value, Location existing) {
@@ -152,10 +162,15 @@ public class UniquenessRules {
         return "(" + DecimalParser.format(l.getX()) + "; " + l.getY() + "; " + DecimalParser.format(l.getZ()) + ")";
     }
 
-    // «+ 0.0» превращает -0.0 в 0.0: в SQL они равны, а в equals() у Float/Double — нет
     private record CoordinatesKey(float x, double y) {
         static CoordinatesKey of(Coordinates c) {
             return new CoordinatesKey(c.getX() + 0.0f, c.getY() + 0.0);
+        }
+    }
+
+    private record PositionKey(CoordinatesKey coordinates, LocationKey location) {
+        static PositionKey of(Coordinates c, Location l) {
+            return new PositionKey(CoordinatesKey.of(c), LocationKey.of(l));
         }
     }
 

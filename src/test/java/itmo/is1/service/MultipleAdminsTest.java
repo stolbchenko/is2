@@ -130,8 +130,8 @@ class MultipleAdminsTest {
         imports.currentUser = f.currentUser;
         imports.operations = new InMemoryImportOperationRepository();
         ZonedDateTime now = ZonedDateTime.now();
-        imports.operations.save(ImportOperation.success(f.alice, 3, "a.json", now));
-        imports.operations.save(ImportOperation.failure(f.bob, "ошибка", "b.json", now));
+        imports.operations.save(ImportOperation.success(f.alice, 3, "a.json", null, now));
+        imports.operations.save(ImportOperation.failure(f.bob, "ошибка", "b.json", null, now));
 
         for (User admin : List.of(f.admin, admin2)) {
             f.as(admin);

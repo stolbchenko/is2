@@ -12,11 +12,17 @@ repositories {
     mavenCentral()
 }
 
+sourceSets {
+    hikariAdapter
+}
+
 dependencies {
     compileOnly 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
 
-    // EclipseLink живёт модулем WildFly, в WAR попадать не должен
+    // Провайдер JPA и Infinispan загружаются из модулей WildFly.
     compileOnly 'org.eclipse.persistence:org.eclipse.persistence.jpa:4.0.2'
+    compileOnly 'org.infinispan:infinispan-core-jakarta:14.0.24.Final'
+    compileOnly 'org.infinispan:infinispan-component-annotations:14.0.24.Final'
 
     // Jackson уже на classpath через RESTEasy/jjwt-jackson в рантайме; нужен только для компиляции маппера
     compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.15.3'
@@ -25,15 +31,54 @@ dependencies {
     implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
+    implementation('software.amazon.awssdk:s3:2.31.60') {
+        exclude group: 'software.amazon.awssdk', module: 'apache-client'
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
+    implementation 'software.amazon.awssdk:url-connection-client:2.31.60'
+
+    hikariAdapterImplementation('com.zaxxer:HikariCP:6.3.3') {
+        // SLF4J is supplied by WildFly.
+        exclude group: 'org.slf4j', module: 'slf4j-api'
+    }
+    hikariAdapterRuntimeOnly 'org.postgresql:postgresql:42.7.14'
+    hikariAdapterCompileOnly 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
+    hikariAdapterCompileOnly 'org.jboss.ironjacamar:ironjacamar-jdbc:3.0.8.Final'
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
+    testImplementation sourceSets.hikariAdapter.output
+    testImplementation 'com.zaxxer:HikariCP:6.3.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Интеграционные проверки включаются только при заданном IS1_TEST_JDBC_URL.
+    testImplementation 'org.eclipse.persistence:org.eclipse.persistence.jpa:4.0.2'
+    testImplementation 'org.infinispan:infinispan-core-jakarta:14.0.24.Final'
+    testRuntimeOnly 'org.postgresql:postgresql:42.7.14'
+}
+
+def adapterJar = tasks.register('hikariAdapterJar', Jar) {
+    archiveFileName = 'is1-hikari-adapter.jar'
+    destinationDirectory = layout.buildDirectory.dir('hikari-adapter')
+    from(sourceSets.hikariAdapter.output.classesDirs)
+    dependsOn tasks.named('compileHikariAdapterJava')
+}
+
+def hikariRar = tasks.register('hikariRar', Zip) {
+    archiveFileName = 'is1-hikari.rar'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from(adapterJar)
+    from(configurations.hikariAdapterRuntimeClasspath)
+    from(sourceSets.hikariAdapter.output.resourcesDir)
+    dependsOn tasks.named('processHikariAdapterResources')
 }
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    def postgresUrl = providers.environmentVariable('IS1_TEST_JDBC_URL')
+    inputs.property('postgresTestsEnabled', postgresUrl.map { !it.isBlank() }.orElse(false))
+    // Проверки живой БД выполняем при каждом явном запуске, даже если исходники не менялись.
+    outputs.upToDateWhen { !postgresUrl.isPresent() }
 }
 
 def frontendDir = "${projectDir}/src/main/frontend"
@@ -57,6 +102,6 @@ tasks.register('copyFrontend', Copy) {
 }
 
 war {
-    dependsOn 'copyFrontend'
+    dependsOn 'copyFrontend', hikariRar
     archiveFileName = 'is1.war'
 }

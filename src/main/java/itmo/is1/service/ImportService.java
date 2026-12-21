@@ -7,6 +7,7 @@ import itmo.is1.entity.User;
 import itmo.is1.repository.ImportOperationRepository;
 import itmo.is1.repository.PersonRepository;
 import itmo.is1.security.CurrentUser;
+import itmo.is1.storage.ImportFileStorage;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -18,6 +19,12 @@ import java.util.List;
 
 @ApplicationScoped
 public class ImportService {
+
+    public static final class UnknownOutcome extends RuntimeException {
+        UnknownOutcome(Throwable cause) {
+            super("Не удалось подтвердить результат импорта. Проверьте историю операций", cause);
+        }
+    }
 
     private static final int MAX_ERROR_LENGTH = 4000;
 
@@ -34,26 +41,27 @@ public class ImportService {
     CurrentUser currentUser;
 
     @Inject
-    TransactionRunner transactions;
-
-    @Inject
     Event<PersonChangedEvent> changes;
 
-    /** Объекты и запись SUCCESS создаются в одной транзакции: в истории успех появится только вместе с объектами. */
-    public ImportOperation importRecords(List<PersonImportRecord> records, String fileName,
+    @Inject
+    ImportFileStorage files;
+
+    @Inject
+    ImportTwoPhaseCommit coordinator;
+
+    public ImportOperation importRecords(List<PersonImportRecord> records, String fileName, byte[] content,
                                          ZonedDateTime startedAt) {
-        return transactions.serializable(() -> {
+        return coordinator.execute(content, key -> {
             List<Person> created = personService.importAll(records);
             return operations.save(
-                    ImportOperation.success(requireCurrentUser(), created.size(), fileName, startedAt));
+                    ImportOperation.success(requireCurrentUser(), created.size(), fileName, key, startedAt));
         });
     }
 
-    /** Отдельная транзакция: транзакция импорта уже откачена, и запись пропала бы вместе с объектами. */
     @Transactional(TxType.REQUIRES_NEW)
     public ImportOperation recordFailure(ImportException error, String fileName, ZonedDateTime startedAt) {
         ImportOperation operation = operations.save(
-                ImportOperation.failure(requireCurrentUser(), describe(error), fileName, startedAt));
+                ImportOperation.failure(requireCurrentUser(), describe(error), fileName, null, startedAt));
         changes.fire(PersonChangedEvent.importFailed());
         return operation;
     }
@@ -69,6 +77,19 @@ public class ImportService {
 
     public boolean isCurrentUserAdmin() {
         return requireCurrentUser().isAdmin();
+    }
+
+    public Download download(Integer id) {
+        User user = requireCurrentUser();
+        ImportOperation operation = operations.find(id);
+        if (operation == null || operation.getStorageKey() == null
+                || (!user.isAdmin() && !user.getId().equals(operation.getUser().getId()))) {
+            throw ApiException.notFound("file", "Файл импорта не найден");
+        }
+        return new Download(operation.getFileName(), files.read(operation.getStorageKey()));
+    }
+
+    public record Download(String fileName, byte[] content) {
     }
 
     private User visibleOwner() {

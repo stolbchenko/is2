@@ -12,5 +12,18 @@ services:
       - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
       - is1-pgdata:/var/lib/postgresql/data
 
+  s3:
+    image: chrislusf/seaweedfs:4.58
+    command: ["mini", "-dir=/data", "-s3.port=8333"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-is1local}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-is1local-storage-password}
+      S3_BUCKET: ${IS1_S3_BUCKET:-is1-imports}
+    ports:
+      - "127.0.0.1:${IS1_S3_PORT:-9000}:8333"
+    volumes:
+      - is1-s3-data:/data
+
 volumes:
   is1-pgdata:
+  is1-s3-data:

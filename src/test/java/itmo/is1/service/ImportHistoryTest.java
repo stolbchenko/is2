@@ -10,12 +10,19 @@ import itmo.is1.entity.ImportStatus;
 import itmo.is1.entity.Role;
 import itmo.is1.entity.User;
 import itmo.is1.security.CurrentUser;
+import itmo.is1.storage.ImportFileStorage;
+import itmo.is1.storage.PendingImportFiles;
+import itmo.is1.storage.ImportDecisionDelivery;
+import itmo.is1.storage.PendingImportFiles.Decision;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -31,6 +38,8 @@ class ImportHistoryTest {
     private CurrentUser currentUser;
     private DirectTransactionRunner transactions;
     private ImportService service;
+    private boolean reservationExists = true;
+    private boolean databaseOffline;
     private User alice;
     private User bob;
     private User admin;
@@ -63,8 +72,45 @@ class ImportHistoryTest {
         service.personRepository = repository;
         service.operations = operations;
         service.currentUser = currentUser;
-        service.transactions = transactions;
+        service.coordinator = new ImportTwoPhaseCommit();
+        service.coordinator.demo = new ImportFailureDemo(null);
+        service.coordinator.transactions = transactions;
+        service.coordinator.operations = operations;
         service.changes = events;
+        service.coordinator.journal = new PendingImportFiles() {
+            @Override
+            public String reserve() {
+                return "imports/test";
+            }
+
+            @Override
+            public void beginPrepare(String key) {
+                assertEquals("imports/test", key);
+            }
+
+            @Override
+            public void decideCommit(String key) {}
+
+            @Override
+            public Decision decideAbort(String key, boolean uncertainUpload) {
+                if (databaseOffline) {
+                    throw new IllegalStateException("Нет соединения с PostgreSQL");
+                }
+                return reservationExists ? Decision.ABORT : Decision.COMMIT;
+            }
+        };
+        service.coordinator.delivery = new ImportDecisionDelivery() {
+            @Override
+            public void deliverOrRetry(String key, Decision decision) {}
+        };
+        service.coordinator.files = new ImportFileStorage() {
+            @Override
+            public void prepare(String key, byte[] bytes) {
+                assertEquals(1, transactions.calls);
+                assertEquals(key, operations.saved.get(0).getStorageKey());
+                assertArrayEquals(new byte[]{1, 2}, bytes);
+            }
+        };
     }
 
     private void as(User user) {
@@ -78,8 +124,8 @@ class ImportHistoryTest {
 
     private void history(User user, ImportStatus status) {
         operations.save(status == ImportStatus.SUCCESS
-                ? ImportOperation.success(user, 1, "f.json", STARTED)
-                : ImportOperation.failure(user, "ошибка", "f.json", STARTED));
+                ? ImportOperation.success(user, 1, "f.json", null, STARTED)
+                : ImportOperation.failure(user, "ошибка", "f.json", null, STARTED));
     }
 
     @Test
@@ -87,23 +133,55 @@ class ImportHistoryTest {
         as(alice);
 
         ImportOperation operation = service.importRecords(
-                List.of(record("A", "1"), record("B", "2")), "persons.json", STARTED);
+                List.of(record("A", "1"), record("B", "2")), "persons.json", new byte[]{1, 2}, STARTED);
 
         assertEquals(ImportStatus.SUCCESS, operation.getStatus());
         assertEquals(2, operation.getAddedCount());
         assertEquals(alice, operation.getUser());
         assertEquals("persons.json", operation.getFileName());
+        assertEquals("imports/test", operation.getStorageKey());
         assertNull(operation.getErrorMessage());
         assertEquals(List.of(operation), operations.saved);
         assertEquals(2, repository.persons.size());
         assertEquals(1, transactions.calls, "объекты и запись истории — в одной SERIALIZABLE-транзакции");
     }
 
+    private void loseCommitAcknowledgement(boolean loseDatabaseConnection) {
+        as(alice);
+        transactions = new DirectTransactionRunner() {
+            @Override
+            public <T> T serializable(Supplier<T> work) {
+                super.serializable(work);
+                reservationExists = false;
+                databaseOffline = loseDatabaseConnection;
+                throw new IllegalStateException("Потерян ответ на COMMIT");
+            }
+        };
+        service.coordinator.transactions = transactions;
+    }
+
+    @Test
+    void committedImportIsReturnedWhenCommitAcknowledgementIsLost() {
+        loseCommitAcknowledgement(false);
+        ImportOperation result = service.importRecords(List.of(record("A", "1")), "a.json", new byte[]{1, 2}, STARTED);
+        assertEquals(ImportStatus.SUCCESS, result.getStatus());
+        assertEquals(List.of(result), operations.saved);
+    }
+
+    @Test
+    void reportsUnknownOutcomeWhenCommitCannotBeChecked() {
+        loseCommitAcknowledgement(true);
+        assertThrows(ImportService.UnknownOutcome.class, () ->
+                service.importRecords(List.of(record("A", "1")), "a.json", new byte[]{1, 2}, STARTED));
+        assertEquals(1, operations.saved.size());
+        assertEquals(ImportStatus.SUCCESS, operations.saved.get(0).getStatus());
+    }
+
     @Test
     void failedImportCreatesNoObjectsAndIsRecordedWithoutCount() {
         as(alice);
         ImportException error = assertThrows(ImportException.class, () -> service.importRecords(
-                List.of(record("A", "1"), record("", "2")), "bad.json", STARTED));
+                List.of(record("A", "1"), record("", "2")), "bad.json", new byte[]{1, 2}, STARTED));
         assertTrue(operations.saved.isEmpty(), "запись SUCCESS не должна появиться");
         assertTrue(repository.persons.isEmpty(), "ни один объект не создан");
 
@@ -112,6 +190,7 @@ class ImportHistoryTest {
         assertEquals(ImportStatus.FAILED, failure.getStatus());
         assertNull(failure.getAddedCount(), "число объектов — только у успешных операций");
         assertEquals(alice, failure.getUser());
+        assertNull(failure.getStorageKey());
         assertTrue(failure.getErrorMessage().contains("Запись №2: Имя не может быть пустым"),
                 failure.getErrorMessage());
     }
@@ -158,19 +237,49 @@ class ImportHistoryTest {
 
     @Test
     void responseContainsRequiredFields() {
-        ImportOperation ok = operations.save(ImportOperation.success(alice, 7, "ok.json", STARTED));
-        ImportOperation failed = operations.save(ImportOperation.failure(bob, "ошибка", "bad.json", STARTED));
+        ImportOperation ok = operations.save(ImportOperation.success(alice, 7, "ok.json", null, STARTED));
+        ImportOperation failed = operations.save(ImportOperation.failure(bob, "ошибка", "bad.json", "imports/failed", STARTED));
 
         ImportOperationResponse okResponse = ImportOperationResponse.of(ok);
         assertEquals(ok.getId(), okResponse.id());
         assertEquals(ImportStatus.SUCCESS, okResponse.status());
         assertEquals("alice", okResponse.username());
         assertEquals(7, okResponse.addedCount());
+        assertFalse(okResponse.fileAvailable());
 
         ImportOperationResponse failedResponse = ImportOperationResponse.of(failed);
         assertEquals(ImportStatus.FAILED, failedResponse.status());
         assertEquals("bob", failedResponse.username());
         assertNull(failedResponse.addedCount());
         assertEquals("ошибка", failedResponse.errorMessage());
+        assertTrue(failedResponse.fileAvailable());
+    }
+
+    @Test
+    void onlyOwnerAndAdminMayReadAnArchivedFile() {
+        ImportOperation archived = operations.save(
+                ImportOperation.failure(alice, "ошибка", "original.json", "imports/file", STARTED));
+        ImportOperation legacy = operations.save(
+                ImportOperation.success(alice, 1, "legacy.json", null, STARTED));
+        byte[] content = {1, 2, 3};
+        AtomicInteger storageReads = new AtomicInteger();
+        service.files = new ImportFileStorage() {
+            @Override
+            public byte[] read(String key) {
+                assertEquals("imports/file", key);
+                storageReads.incrementAndGet();
+                return content;
+            }
+        };
+
+        as(bob);
+        assertEquals(404, assertThrows(ApiException.class, () -> service.download(archived.getId())).getStatus());
+        as(alice);
+        assertEquals(404, assertThrows(ApiException.class, () -> service.download(legacy.getId())).getStatus());
+        assertEquals(0, storageReads.get());
+        assertEquals("original.json", service.download(archived.getId()).fileName());
+        as(admin);
+        assertArrayEquals(content, service.download(archived.getId()).content());
+        assertEquals(2, storageReads.get());
     }
 }

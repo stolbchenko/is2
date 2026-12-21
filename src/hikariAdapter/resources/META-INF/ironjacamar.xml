@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ironjacamar xmlns="http://www.ironjacamar.org/doc/schema">
+    <transaction-support>LocalTransaction</transaction-support>
+    <connection-definitions>
+        <connection-definition class-name="itmo.is1.db.HikariManagedConnectionFactory"
+                               jndi-name="java:jboss/datasources/Is1HikariDS" pool-name="Is1HikariDS"
+                               tracking="false">
+            <pool>
+                <min-pool-size>0</min-pool-size>
+                <max-pool-size>12</max-pool-size>
+            </pool>
+            <timeout>
+                <blocking-timeout-millis>5500</blocking-timeout-millis>
+                <idle-timeout-minutes>1</idle-timeout-minutes>
+            </timeout>
+        </connection-definition>
+    </connection-definitions>
+</ironjacamar>

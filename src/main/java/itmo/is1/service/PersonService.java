@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -25,6 +26,7 @@ import itmo.is1.entity.User;
 import itmo.is1.repository.PersonFilter;
 import itmo.is1.repository.PersonRepository;
 import itmo.is1.security.CurrentUser;
+import itmo.is1.service.UniquenessRules.Position;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -53,7 +55,14 @@ public class PersonService {
     ChangeLogService journal;
 
     public Person getById(Integer id) {
-        Person person = repository.find(id);
+        return requirePerson(id, repository.find(id));
+    }
+
+    private Person getForWrite(Integer id) {
+        return requirePerson(id, repository.findForWrite(id));
+    }
+
+    private static Person requirePerson(Integer id, Person person) {
         if (person == null) {
             throw ApiException.validation("id", "Объект с ID " + id + " не найден");
         }
@@ -83,24 +92,58 @@ public class PersonService {
         });
     }
 
-    /** Изменение по версии, которую видел клиент: если объект уже изменили, 409 вместо затирания чужой правки. */
     public Person update(Integer id, PersonRequest request) {
         Integer expectedVersion = requireVersion(request.version());
-        return transactions.serializable(() -> modify(id, request, ChangeAction.UPDATED, null, expectedVersion));
+        try {
+            return transactions.readCommitted(() -> {
+                Person person = getForWrite(id);
+                requireCanModify(person, "изменять");
+                requireSameVersion(person, expectedVersion);
+                if (!onlyOrdinaryFieldsChange(person, request)) {
+                    throw new SerializableUpdateRequired();
+                }
+                return saveModification(person, request, ChangeAction.UPDATED, null, false);
+            });
+        } catch (SerializableUpdateRequired e) {
+            return transactions.serializable(() -> modify(id, request, ChangeAction.UPDATED, null, expectedVersion));
+        }
+    }
+
+    private static boolean onlyOrdinaryFieldsChange(Person person, PersonRequest request) {
+        return Objects.equals(UniquenessRules.cleanName(request.name()), person.getName())
+                && Objects.equals(request.coordinatesId(), person.getCoordinates().getId())
+                && Objects.equals(request.locationId(), person.getLocation().getId());
+    }
+
+    private static final class SerializableUpdateRequired extends RuntimeException {
+        private SerializableUpdateRequired() {
+            super(null, null, false, false);
+        }
     }
 
     /** {@code expectedVersion == null} — без проверки версии: откат применяет состояние к текущему объекту. */
     private Person modify(Integer id, PersonRequest request, ChangeAction action, String note,
                           Integer expectedVersion) {
-        Person person = getById(id);
+        Person person = getForWrite(id);
         requireCanModify(person, "изменять");
         requireSameVersion(person, expectedVersion);
-        uniqueness.requireUniqueName(request.name(), id);
+        return saveModification(person, request, action, note, true);
+    }
+
+    private Person saveModification(Person person, PersonRequest request, ChangeAction action, String note,
+                                    boolean checkUniqueness) {
+        if (checkUniqueness) {
+            uniqueness.requireUniqueName(request.name(), person.getId());
+        }
         PersonState before = PersonState.of(person);
-        apply(person, request);
+        if (checkUniqueness) {
+            apply(person, request);
+        } else {
+            applyScalars(person, request);
+        }
         Person merged = repository.update(person);
         journal.recordChanged(action, merged, before, PersonState.of(merged), note);
-        changes.fire(PersonChangedEvent.updated(id));
+        changes.fire(PersonChangedEvent.updated(person.getId()));
         return merged;
     }
 
@@ -113,7 +156,7 @@ public class PersonService {
             if (!requireCurrentUser().isAdmin()) {
                 throw ApiException.accessDenied("Откатывать объекты может только администратор");
             }
-            Person person = getById(id);
+            Person person = getForWrite(id);
             PersonChange change = journal.requireChange(changeId, id);
             String json = target == RollbackTarget.BEFORE ? change.getBeforeState() : change.getAfterState();
             if (json == null) {
@@ -157,16 +200,12 @@ public class PersonService {
     public void delete(Integer id, Integer reassignCoordinatesTo, Integer reassignLocationTo, Integer version) {
         Integer expectedVersion = requireVersion(version);
         transactions.serializable(() -> {
-            Person person = getById(id);
+            Person person = getForWrite(id);
             requireCanModify(person, "удалять");
             requireSameVersion(person, expectedVersion);
-            Coordinates coordinates = person.getCoordinates();
-            Location location = person.getLocation();
             PersonState before = PersonState.of(person);
             User owner = person.getOwner();
-            repository.delete(person);
-            handleOrphanedCoordinates(coordinates, reassignCoordinatesTo, id);
-            handleOrphanedLocation(location, reassignLocationTo, id);
+            deleteAndReassign(person, reassignCoordinatesTo, reassignLocationTo);
             journal.recordDeleted(id, owner, before);
             changes.fire(PersonChangedEvent.deleted(id));
         });
@@ -308,66 +347,67 @@ public class PersonService {
         return user;
     }
 
-    private void handleOrphanedCoordinates(Coordinates coordinates, Integer reassignTo, Integer deletedId) {
-        List<Person> dependents = repository.findByCoordinates(coordinates.getId()).stream()
-                .filter(p -> !p.getId().equals(deletedId))
+    private void deleteAndReassign(Person deleted, Integer coordinatesTarget, Integer locationTarget) {
+        Coordinates coordinates = deleted.getCoordinates();
+        Location location = deleted.getLocation();
+        List<Person> coordinateDependents = repository.findByCoordinates(coordinates.getId()).stream()
+                .filter(p -> !p.getId().equals(deleted.getId()))
+                .toList();
+        List<Person> locationDependents = repository.findByLocation(location.getId()).stream()
+                .filter(p -> !p.getId().equals(deleted.getId()))
                 .toList();
 
-        if (dependents.isEmpty()) {
+        Map<Person, Position> replacements = new LinkedHashMap<>();
+        boolean replaceCoordinates = !coordinateDependents.isEmpty() && coordinatesTarget != null
+                && !coordinatesTarget.equals(coordinates.getId());
+        if (replaceCoordinates) {
+            Coordinates replacement = repository.findCoordinates(coordinatesTarget);
+            if (replacement == null) {
+                throw ApiException.validation("reassignCoordinatesTo",
+                        "Координаты для перепривязки с ID " + coordinatesTarget + " не найдены");
+            }
+            coordinateDependents.forEach(p -> replacements.put(p, new Position(replacement, p.getLocation())));
+        }
+        boolean replaceLocation = !locationDependents.isEmpty() && locationTarget != null
+                && !locationTarget.equals(location.getId());
+        if (replaceLocation) {
+            Location replacement = repository.findLocation(locationTarget);
+            if (replacement == null) {
+                throw ApiException.validation("reassignLocationTo",
+                        "Локация для перепривязки с ID " + locationTarget + " не найдена");
+            }
+            locationDependents.forEach(p -> {
+                Position previous = replacements.get(p);
+                replacements.put(p, new Position(previous == null ? p.getCoordinates() : previous.coordinates(),
+                        replacement));
+            });
+        }
+
+        uniqueness.requireUniqueReassignments(replacements, deleted.getId());
+        repository.delete(deleted);
+        replacements.forEach((p, position) -> {
+            p.setCoordinates(position.coordinates());
+            p.setLocation(position.location());
+            repository.update(p);
+        });
+        if (coordinateDependents.isEmpty() || replaceCoordinates) {
             repository.deleteCoordinates(coordinates);
-            return;
         }
-
-        if (reassignTo == null) {
-            return;
-        }
-
-        Coordinates replacement = repository.findCoordinates(reassignTo);
-        if (replacement == null) {
-            throw ApiException.validation("reassignCoordinatesTo",
-                    "Координаты для перепривязки с ID " + reassignTo + " не найдены");
-        }
-        dependents.forEach(p -> {
-            p.setCoordinates(replacement);
-            repository.update(p);
-        });
-        repository.deleteCoordinates(coordinates);
-    }
-
-    private void handleOrphanedLocation(Location location, Integer reassignTo, Integer deletedId) {
-        List<Person> dependents = repository.findByLocation(location.getId()).stream()
-                .filter(p -> !p.getId().equals(deletedId))
-                .toList();
-
-        if (dependents.isEmpty()) {
+        if (locationDependents.isEmpty() || replaceLocation) {
             repository.deleteLocation(location);
-            return;
         }
-
-        if (reassignTo == null) {
-            return;
-        }
-
-        Location replacement = repository.findLocation(reassignTo);
-        if (replacement == null) {
-            throw ApiException.validation("reassignLocationTo",
-                    "Локация для перепривязки с ID " + reassignTo + " не найдена");
-        }
-        dependents.forEach(p -> {
-            p.setLocation(replacement);
-            repository.update(p);
-        });
-        repository.deleteLocation(location);
     }
 
     private void apply(Person person, PersonRequest request) {
         applyScalars(person, request);
-        person.setCoordinates(resolveCoordinates(request));
-        person.setLocation(resolveLocation(request));
+        Coordinates coordinates = resolveCoordinates(request);
+        Location location = resolveLocation(request);
+        uniqueness.requireUniquePosition(coordinates, location, person.getId());
+        person.setCoordinates(coordinates);
+        person.setLocation(location);
     }
 
     private static void applyScalars(Person person, PersonRequest request) {
-        // Имя сохраняется в том виде, в каком его сравнивает проверка уникальности
         String name = UniquenessRules.cleanName(request.name());
         if (name == null || name.isEmpty()) {
             throw ApiException.validation("name", "Имя не может быть пустым");
@@ -394,7 +434,6 @@ public class PersonService {
                     "Нужно выбрать существующие координаты или задать новые");
         }
         Coordinates coordinates = newCoordinates(request.coordinates());
-        uniqueness.requireUniqueCoordinates(coordinates);
         return repository.saveCoordinates(coordinates);
     }
 

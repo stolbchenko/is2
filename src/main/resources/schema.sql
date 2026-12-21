@@ -5,12 +5,9 @@ CREATE TABLE IF NOT EXISTS app_user (
     role TEXT NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN'))
 );
 
--- Для БД, созданных до появления ролей
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'USER'
     CHECK (role IN ('USER', 'ADMIN'));
 
--- Уникальность имени человека, значений координат и локации намеренно НЕ задана здесь:
--- по требованию ЛР2 она проверяется только в бизнес-логике (itmo.is1.service.UniquenessRules).
 
 CREATE TABLE IF NOT EXISTS coordinates (
     id SERIAL PRIMARY KEY,
@@ -40,7 +37,6 @@ CREATE TABLE IF NOT EXISTS person (
     version INTEGER NOT NULL DEFAULT 1
 );
 
--- Для БД, созданных до появления оптимистической блокировки
 ALTER TABLE person ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1;
 
 CREATE INDEX IF NOT EXISTS idx_person_name ON person (lower(name));
@@ -52,16 +48,29 @@ CREATE TABLE IF NOT EXISTS import_operation (
     status TEXT NOT NULL CHECK (status IN ('SUCCESS', 'FAILED')),
     added_count INTEGER CHECK (added_count >= 0),
     file_name TEXT,
+    storage_key TEXT,
     started_at TIMESTAMP WITH TIME ZONE NOT NULL,
     error_message TEXT,
-    -- число добавленных объектов есть только у успешных операций
     CHECK ((status = 'SUCCESS') = (added_count IS NOT NULL))
 );
 
+ALTER TABLE import_operation ADD COLUMN IF NOT EXISTS storage_key TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_import_operation_user ON import_operation (user_id);
 
--- Журнал изменений объектов. person_id намеренно без внешнего ключа: записи должны пережить
--- удаление объекта (в них сохраняется, что и кем было удалено).
+-- Журнал координатора 2PC. Старые незавершённые резервирования восстанавливаются как PREPARING.
+CREATE TABLE IF NOT EXISTS pending_import_file (
+    storage_key TEXT PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    decision TEXT NOT NULL DEFAULT 'PREPARING' CHECK (decision IN ('PREPARING', 'COMMIT', 'ABORT')),
+    ready_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE pending_import_file ADD COLUMN IF NOT EXISTS decision TEXT NOT NULL DEFAULT 'PREPARING'
+    CHECK (decision IN ('PREPARING', 'COMMIT', 'ABORT'));
+ALTER TABLE pending_import_file ADD COLUMN IF NOT EXISTS ready_at TIMESTAMP WITH TIME ZONE
+    NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
 CREATE TABLE IF NOT EXISTS person_change (
     id SERIAL PRIMARY KEY,
     person_id INTEGER NOT NULL,
@@ -72,7 +81,6 @@ CREATE TABLE IF NOT EXISTS person_change (
     before_state TEXT,
     after_state TEXT,
     note TEXT,
-    -- у создания нет состояния «до», у удаления — «после», у остальных есть оба
     CHECK ((action = 'CREATED') = (before_state IS NULL)),
     CHECK ((action = 'DELETED') = (after_state IS NULL))
 );

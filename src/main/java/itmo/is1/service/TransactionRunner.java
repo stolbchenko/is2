@@ -18,29 +18,16 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
-/**
- * Изменяющие операции в SERIALIZABLE с повтором. Их проверки «прочитал → записал» (уникальность,
- * существование объекта, зависимые объекты) в READ COMMITTED не защищены от параллельных транзакций.
- * Ошибка сериализации 40001 — штатный исход: операция повторяется и видит результат конкурента.
- * Так же повторяется OptimisticLockException: в новой попытке проверка версии ответит 409.
- */
+
 @ApplicationScoped
 public class TransactionRunner {
 
-    /**
-     * На маленьких таблицах PostgreSQL сканирует их целиком и ставит предикатную блокировку на всю
-     * таблицу, поэтому конфликтуют даже операции над разными объектами (ложные срабатывания SSI).
-     * Под нагрузкой из 10–20 одновременных пользователей операции нужно до десятка с лишним повторов.
-     */
-    static final int MAX_ATTEMPTS = 20;
 
-    /** Верхняя граница задержки между попытками, мс. */
+    static final int MAX_ATTEMPTS = 20;
     static final long MAX_PAUSE_MILLIS = 500;
 
-    /** 40001 — serialization_failure, 40P01 — deadlock_detected: обе безопасно повторять. */
     private static final Set<String> RETRYABLE_SQL_STATES = Set.of("40001", "40P01");
 
-    /** jakarta.persistence.OptimisticLockException и одноимённое исключение EclipseLink. */
     private static final String OPTIMISTIC_LOCK = "OptimisticLockException";
 
     private static final Logger LOG = Logger.getLogger(TransactionRunner.class.getName());
@@ -52,9 +39,17 @@ public class TransactionRunner {
     EntityManager em;
 
     public <T> T serializable(Supplier<T> work) {
+        return runWithRetries(work, this::useSerializableIsolation);
+    }
+
+    public <T> T readCommitted(Supplier<T> work) {
+        return runWithRetries(work, this::useReadCommittedIsolation);
+    }
+
+    private <T> T runWithRetries(Supplier<T> work, Runnable configureIsolation) {
         for (int attempt = 1; ; attempt++) {
             try {
-                return runOnce(work);
+                return runOnce(work, configureIsolation);
             } catch (RuntimeException e) {
                 if (!isRetryable(e)) {
                     throw e;
@@ -67,7 +62,7 @@ public class TransactionRunner {
                                     + "повторите попытку");
                 }
                 int next = attempt + 1;
-                LOG.fine(() -> "Конфликт сериализации, повтор операции, попытка " + next);
+                LOG.fine(() -> "Конфликт транзакций, повтор операции, попытка " + next);
                 pause(attempt);
             }
         }
@@ -80,11 +75,18 @@ public class TransactionRunner {
         });
     }
 
-    private <T> T runOnce(Supplier<T> work) {
+    public void readCommitted(Runnable work) {
+        readCommitted(() -> {
+            work.run();
+            return null;
+        });
+    }
+
+    private <T> T runOnce(Supplier<T> work, Runnable configureIsolation) {
         begin();
         boolean committed = false;
         try {
-            useSerializableIsolation();
+            configureIsolation.run();
             T result = work.get();
             commit();
             committed = true;
@@ -96,18 +98,15 @@ public class TransactionRunner {
         }
     }
 
-    /**
-     * Должно быть первым SQL-выражением транзакции: после первого запроса PostgreSQL
-     * уровень изоляции уже не меняет. Действует только до конца этой транзакции,
-     * соединение возвращается в пул с уровнем по умолчанию.
-     */
     void useSerializableIsolation() {
         em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
     }
 
+    void useReadCommittedIsolation() {
+        em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL READ COMMITTED").executeUpdate();
+    }
+
     void pause(int attempt) {
-        // экспоненциальная задержка со случайным разбросом («full jitter»): повторы конкурентов
-        // расходятся во времени и с каждой попыткой реже пересекаются снова
         long millis = ThreadLocalRandom.current().nextLong(1, backoffCeiling(attempt) + 1);
         try {
             Thread.sleep(millis);
@@ -121,11 +120,7 @@ public class TransactionRunner {
         return Math.min(MAX_PAUSE_MILLIS, 10L << Math.min(attempt - 1, 10));
     }
 
-    /**
-     * Ищет SQLSTATE 40001/40P01 или OptimisticLockException во всём графе исключения: и по цепочке
-     * cause, и среди suppressed — Narayana при сбое однофазного коммита кладёт причину
-     * (LocalXAException → PSQLException) именно в suppressed у RollbackException.
-     */
+
     static boolean isRetryable(Throwable error) {
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Throwable> pending = new ArrayDeque<>();
@@ -140,7 +135,8 @@ public class TransactionRunner {
             }
             if (t instanceof SQLException sql) {
                 for (SQLException e = sql; e != null; e = e.getNextException()) {
-                    if (RETRYABLE_SQL_STATES.contains(e.getSQLState())) {
+                    String sqlState = e.getSQLState();
+                    if (sqlState != null && RETRYABLE_SQL_STATES.contains(sqlState)) {
                         return true;
                     }
                 }

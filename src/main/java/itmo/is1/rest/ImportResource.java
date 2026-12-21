@@ -9,10 +9,14 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RequestScoped
@@ -34,5 +38,22 @@ public class ImportResource {
                 .toList();
         return new ImportHistoryResponse(items, service.historyTotal(), safePage, safeSize,
                 service.isCurrentUserAdmin());
+    }
+
+    @GET
+    @Path("/{id}/file")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    public Response download(@PathParam("id") Integer id) {
+        ImportService.Download file = service.download(id);
+        String fallback = "import-" + id + ".json";
+        String name = file.fileName() == null || file.fileName().isBlank() ? fallback : file.fileName();
+        String safeName = name.replaceAll("[\\p{Cntrl}/\\\\]", "_");
+        String encodedName = URLEncoder.encode(safeName, StandardCharsets.UTF_8)
+                .replace("+", "%20").replace("*", "%2A");
+        return Response.ok(file.content(), MediaType.APPLICATION_OCTET_STREAM_TYPE)
+                .header("Content-Disposition", "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encodedName)
+                .header("Cache-Control", "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .build();
     }
 }

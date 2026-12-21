@@ -15,6 +15,15 @@ public class ImportOperationRepository {
     @PersistenceContext(unitName = "is1PU")
     private EntityManager em;
 
+    public ImportOperation find(Integer id) {
+        return em.find(ImportOperation.class, id);
+    }
+
+    public ImportOperation findByStorageKey(String key) {
+        return em.createQuery("SELECT o FROM ImportOperation o WHERE o.storageKey = :key", ImportOperation.class)
+                .setParameter("key", key).getResultList().stream().findFirst().orElse(null);
+    }
+
     public ImportOperation save(ImportOperation operation) {
         em.persist(operation);
         // id нужен сразу — для ответа клиенту

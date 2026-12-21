@@ -1,7 +1,7 @@
 package itmo.is1.rest;
 
+import itmo.is1.cache.LogL2Cache;
 import itmo.is1.dto.PageResponse;
-import itmo.is1.dto.PersonImportRecord;
 import itmo.is1.dto.PersonRequest;
 import itmo.is1.dto.PersonResponse;
 import itmo.is1.dto.PersonResponse.CoordinatesResponse;
@@ -46,6 +46,7 @@ import java.util.logging.Logger;
 
 @RequestScoped
 @Secured
+@LogL2Cache
 @Path("/persons")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -148,9 +149,12 @@ public class PersonResource {
                     .findFirst()
                     .orElseThrow(() -> new ImportException("Файл для импорта не передан"));
             fileName = file.getFileName().orElse(null);
-            ImportOperation operation =
-                    importService.importRecords(readRecords(file), fileName, startedAt);
+            byte[] content = readFile(file);
+            var records = PersonImportParser.parse(new ByteArrayInputStream(content));
+            ImportOperation operation = importService.importRecords(records, fileName, content, startedAt);
             return Map.of("operationId", operation.getId(), "imported", operation.getAddedCount());
+        } catch (ImportService.UnknownOutcome e) {
+            throw ApiException.serviceUnavailable(e.getMessage());
         } catch (ImportException e) {
             recordFailure(e, fileName, startedAt);
             throw e;
@@ -159,27 +163,26 @@ public class PersonResource {
             throw e;
         } catch (RuntimeException e) {
             ImportException failure = new ImportException(
-                    "Импорт отменён из-за ошибки при сохранении в базу данных, ни один объект не создан",
+                    "Импорт отменён из-за ошибки при выполнении операции, ни один объект не создан",
                     List.of(rootMessage(e)));
             recordFailure(failure, fileName, startedAt);
             throw failure;
         }
     }
 
-    private List<PersonImportRecord> readRecords(EntityPart file) {
+    private byte[] readFile(EntityPart file) {
         try (InputStream content = file.getContent()) {
             byte[] bytes = content.readNBytes(MAX_IMPORT_BYTES + 1);
             if (bytes.length > MAX_IMPORT_BYTES) {
                 throw new ImportException("Файл слишком большой: допускается не более "
                         + MAX_IMPORT_BYTES / (1024 * 1024) + " МБ");
             }
-            return PersonImportParser.parse(new ByteArrayInputStream(bytes));
+            return bytes;
         } catch (IOException e) {
             throw new ImportException("Не удалось прочитать загруженный файл");
         }
     }
 
-    /** Сбой записи в историю не должен подменять клиенту настоящую ошибку импорта. */
     private void recordFailure(ImportException error, String fileName, ZonedDateTime startedAt) {
         try {
             importService.recordFailure(error, fileName, startedAt);

@@ -59,16 +59,18 @@ class UniquenessRulesTest {
     }
 
     @Test
-    void rejectsDuplicateCoordinates() {
-        Coordinates existing = repository.addCoordinates(1.5f, -2);
+    void rejectsOccupiedPositionByValuesAndExcludesTheCurrentPerson() {
+        Person existing = repository.addPerson("Анна", owner);
+        Coordinates coordinates = new Coordinates(10, 10.0);
+        Location location = new Location(10.0, 10, 10.0);
 
         ApiException e = assertThrows(ApiException.class,
-                () -> rules.requireUniqueCoordinates(new Coordinates(1.5f, -2.0)));
+                () -> rules.requireUniquePosition(coordinates, location, null));
         assertEquals(409, e.getStatus());
         assertEquals("coordX", e.getField());
-        assertEquals("Координаты (1.5; -2) уже существуют (ID " + existing.getId()
-                + ") — выберите их из списка существующих", e.getMessage());
-        assertDoesNotThrow(() -> rules.requireUniqueCoordinates(new Coordinates(1.5f, 2.0)));
+        assertDoesNotThrow(() -> rules.requireUniquePosition(coordinates, location, existing.getId()));
+        assertDoesNotThrow(() -> rules.requireUniquePosition(new Coordinates(10, 11.0), location, null));
+        assertDoesNotThrow(() -> rules.requireUniquePosition(coordinates, new Location(10.0, 10, 11.0), null));
     }
 
     @Test
@@ -117,16 +119,15 @@ class UniquenessRulesTest {
 
         assertEquals(List.of(
                 "3: имя «АННА» уже задано в записи №1, имена должны быть уникальны",
-                "3: координаты (1; 1) уже заданы в записи №1, координаты должны быть уникальны",
-                "3: локация (1; 1; 1) уже задана в записи №1, локации должны быть уникальны",
-                "5: координаты (0; 5) уже заданы в записи №4, координаты должны быть уникальны"),
+                "3: координаты (1; 1) в локации (1; 1; 1) уже заняты в записи №1",
+                "3: локация (1; 1; 1) уже задана в записи №1, локации должны быть уникальны"),
                 checkImport(batch));
     }
 
     @Test
     void importDetectsConflictsWithExistingObjects() {
         Person ivan = repository.addPerson("Иван", owner);
-        Coordinates coordinates = repository.addCoordinates(3, 4);
+        repository.addCoordinates(3, 4);
         Location location = repository.addLocation(5, 6, 7);
 
         Map<Integer, Person> batch = new LinkedHashMap<>();
@@ -134,8 +135,6 @@ class UniquenessRulesTest {
 
         assertEquals(List.of(
                 "1: Человек с именем «иван» уже существует (ID " + ivan.getId() + "), имена должны быть уникальны",
-                "1: Координаты (3; 4) уже существуют (ID " + coordinates.getId()
-                        + ") — выберите их из списка существующих",
                 "1: Локация (5; 6; 7) уже существует (ID " + location.getId()
                         + ") — выберите её из списка существующих"),
                 checkImport(batch));

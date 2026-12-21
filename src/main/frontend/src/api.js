@@ -23,7 +23,7 @@ export function getUsername() {
   return username;
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, readBody = (response) => response.json().catch(() => ({}))) {
   // Для FormData Content-Type с boundary выставляет сам браузер
   const headers = options.body instanceof FormData
     ? { ...options.headers }
@@ -38,16 +38,15 @@ async function request(path, options = {}) {
     return null;
   }
 
-  const body = await response.json().catch(() => ({}));
-
   if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
     throw Object.assign(new Error(body.message || 'Ошибка запроса'), {
       body,
       status: response.status,
     });
   }
 
-  return body;
+  return readBody(response);
 }
 
 export const api = {
@@ -76,6 +75,12 @@ export const api = {
     request(`/persons/${id}/rollback`, { method: 'POST', body: JSON.stringify({ changeId, to }) }),
 
   importHistory: (params) => request(`/imports?${new URLSearchParams(params)}`),
+  downloadImportFile: (id) => request(`/imports/${id}/file`, {}, async (response) => {
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+    const name = encodedName ? decodeURIComponent(encodedName) : `import-${id}.json`;
+    return { content: await response.blob(), name };
+  }),
 
   listCoordinates: () => request('/persons/coordinates'),
   listLocations: () => request('/persons/locations'),
