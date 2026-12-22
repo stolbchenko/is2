@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** История импорта в памяти: те же правила выборки, что у JPQL-запросов репозитория. */
 class InMemoryImportOperationRepository extends ImportOperationRepository {
 
     final List<ImportOperation> saved = new ArrayList<>();

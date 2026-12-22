@@ -41,7 +41,6 @@ class ServiceFixture {
         currentUser.setUsername(user.getUsername());
     }
 
-    /** Запрос на создание с новыми, ни с чем не совпадающими координатами и локацией. */
     PersonRequest newPerson(String name) {
         String n = String.valueOf(++sequence);
         return new PersonRequest(name, null, new CoordinatesRequest(n, "1"), null, Color.BLACK,
@@ -53,7 +52,6 @@ class ServiceFixture {
         return service.create(newPerson(name));
     }
 
-    /** Запрос на изменение текущей версии объекта, оставляющий те же координаты и локацию. */
     static PersonRequest withSame(Person person, String name, String height) {
         return new PersonRequest(name, person.getCoordinates().getId(), null, null, Color.BLACK,
                 person.getLocation().getId(), null, height, null, person.getVersion());

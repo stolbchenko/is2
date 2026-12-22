@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Репозиторий в памяти для юнит-тестов бизнес-логики без БД и контейнера. */
 class InMemoryPersonRepository extends PersonRepository {
 
     final List<Person> persons = new ArrayList<>();

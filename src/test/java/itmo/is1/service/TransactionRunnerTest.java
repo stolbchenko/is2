@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TransactionRunnerTest {
 
-    /** Журнал вызовов: begin / isolation / work / commit / rollback / pause. */
     private final List<String> log = new ArrayList<>();
     private final Deque<Exception> commitFailures = new ArrayDeque<>();
     private TransactionRunner runner;

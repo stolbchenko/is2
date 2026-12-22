@@ -240,7 +240,6 @@ public class PersonRepository {
         return user;
     }
 
-    /** UNIQUE логина уже есть в схеме: конкурентная регистрация возвращает false без ошибки транзакции. */
     public boolean insertUserIfAbsent(String username, String passwordHash) {
         return em.createNativeQuery("INSERT INTO app_user (username, password_hash) VALUES (?, ?)"
                         + " ON CONFLICT (username) DO NOTHING")

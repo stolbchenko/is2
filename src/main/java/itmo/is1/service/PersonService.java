@@ -173,7 +173,6 @@ public class PersonService {
         });
     }
 
-    /** Запрос на изменение, восстанавливающий снимок; существующие координаты и локация переиспользуются. */
     private PersonRequest requestFor(PersonState state) {
         Integer coordinatesId = repository.findCoordinatesByValue(
                         DecimalParser.parseFloat(state.coordX(), "coordX", "Координата X"),
@@ -216,7 +215,6 @@ public class PersonService {
     public List<Person> importAll(List<PersonImportRecord> records) {
         User owner = requireCurrentUser();
         Map<Integer, Person> persons = new LinkedHashMap<>();
-        // номер записи → её ошибки, чтобы в ответе ошибки шли по порядку записей
         Map<Integer, List<String>> errorsByRecord = new TreeMap<>();
         BiConsumer<Integer, String> addError = (recordNo, message) ->
                 errorsByRecord.computeIfAbsent(recordNo, k -> new ArrayList<>()).add(message);
@@ -248,10 +246,6 @@ public class PersonService {
         return created;
     }
 
-    /**
-     * Проверяет запись импорта по тем же правилам, что и форму, без обращения к БД.
-     * Все найденные ошибки добавляет в {@code errors}; при наличии ошибок возвращает null.
-     */
     static Person buildImported(PersonImportRecord record, List<String> errors) {
         int errorsBefore = errors.size();
         String name = UniquenessRules.cleanName(record.name());
@@ -308,7 +302,6 @@ public class PersonService {
         }
     }
 
-    /** Изменять и удалять может владелец и любой администратор; роль читается из БД, поэтому её смена действует сразу. */
     private void requireCanModify(Person person, String action) {
         String owner = person.getOwner().getUsername();
         if (owner.equals(currentUser.getUsername()) || requireCurrentUser().isAdmin()) {

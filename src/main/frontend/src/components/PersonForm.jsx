@@ -24,7 +24,6 @@ const initialForm = (person) => ({
 
 export default function PersonForm({ person, onClose, onSaved }) {
   const [form, setForm] = useState(() => initialForm(person));
-  // Версия на момент открытия формы: если объект успели изменить, сервер ответит 409
   const [version, setVersion] = useState(person?.version ?? null);
   const [stale, setStale] = useState(false);
 
@@ -35,7 +34,6 @@ export default function PersonForm({ person, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const modalRef = useRef(null);
 
-  // Ошибка выводится вверху длинной формы — прокручиваем к ней
   useEffect(() => {
     if (banner && modalRef.current) {
       modalRef.current.scrollTop = 0;
@@ -146,7 +144,6 @@ export default function PersonForm({ person, onClose, onSaved }) {
     }
   };
 
-  // Объект изменил другой пользователь: показываем его актуальное состояние, правки вносятся заново
   const reload = async () => {
     setBusy(true);
     try {

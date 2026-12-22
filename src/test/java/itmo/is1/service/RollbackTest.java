@@ -183,9 +183,9 @@ class RollbackTest {
     void onlyAdminMayRollback() {
         PersonChange bad = badEdit();
 
-        f.as(f.alice); // владелец
+        f.as(f.alice);
         assertEquals(403, rollbackFails(bad.getId(), RollbackTarget.BEFORE).getStatus());
-        f.as(f.bob); // посторонний
+        f.as(f.bob);
         assertEquals(403, rollbackFails(bad.getId(), RollbackTarget.BEFORE).getStatus());
 
         assertEquals("Нецензурное имя", anna.getName());

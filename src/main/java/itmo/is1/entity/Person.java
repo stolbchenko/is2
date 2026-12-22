@@ -72,7 +72,6 @@ public class Person {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
-    /** Оптимистическая блокировка: изменение и удаление по устаревшей версии отклоняются. */
     @Version
     @Column(name = "version", nullable = false)
     private Integer version;

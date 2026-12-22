@@ -66,7 +66,6 @@ public class ImportService {
         return operation;
     }
 
-    /** Обычный пользователь видит только свои операции, администратор — все. */
     public List<ImportOperation> history(int page, int size) {
         return operations.findPage(visibleOwner(), page * size, size);
     }

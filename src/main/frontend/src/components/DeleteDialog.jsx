@@ -22,7 +22,6 @@ export default function DeleteDialog({ person, onClose, onDeleted }) {
     setBusy(true);
     setError(null);
     try {
-      // Версия, которую видел пользователь: если объект успели изменить, сервер ответит 409
       const params = { version: person.version };
       if (reassignCoordinates) params.reassignCoordinatesTo = reassignCoordinates;
       if (reassignLocation) params.reassignLocationTo = reassignLocation;

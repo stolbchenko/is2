@@ -35,7 +35,6 @@ public class ChangeLogService {
                 null, PersonState.of(person).toJson(), note));
     }
 
-    /** Запись изменения; если значения не изменились, журнал не пополняется. */
     public void recordChanged(ChangeAction action, Person person, PersonState before, PersonState after,
                               String note) {
         if (before.equals(after)) {
@@ -59,7 +58,6 @@ public class ChangeLogService {
         return change;
     }
 
-    /** Пользователь видит записи по своим объектам (в том числе правки администратора), администратор — все. */
     public List<PersonChange> history(Integer personId, int page, int size) {
         return changes.findPage(visibleOwner(), personId, page * size, size);
     }

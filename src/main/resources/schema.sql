@@ -33,7 +33,6 @@ CREATE TABLE IF NOT EXISTS person (
     height REAL NOT NULL CHECK (height > 0),
     nationality TEXT CHECK (nationality IN ('RUSSIA', 'FRANCE', 'VATICAN', 'SOUTH_KOREA', 'NORTH_KOREA')),
     owner_id INTEGER NOT NULL REFERENCES app_user (id),
-    -- версия для оптимистической блокировки (@Version): изменение и удаление по устаревшей версии отклоняются
     version INTEGER NOT NULL DEFAULT 1
 );
 

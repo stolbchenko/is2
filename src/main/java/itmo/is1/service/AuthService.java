@@ -28,7 +28,6 @@ public class AuthService {
         }
         String passwordHash = BCrypt.hashpw(password, BCrypt.gensalt());
 
-        // ON CONFLICT использует существующий UNIQUE логина, включая конкурентную регистрацию.
         transactions.readCommitted(() -> {
             if (!repository.insertUserIfAbsent(username, passwordHash)) {
                 throw ApiException.validation("username", "Пользователь с таким именем уже существует");

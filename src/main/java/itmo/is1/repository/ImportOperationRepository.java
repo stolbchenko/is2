@@ -26,7 +26,6 @@ public class ImportOperationRepository {
 
     public ImportOperation save(ImportOperation operation) {
         em.persist(operation);
-        // id нужен сразу — для ответа клиенту
         em.flush();
         return operation;
     }

@@ -30,7 +30,7 @@ class MultipleAdminsTest {
 
     @BeforeEach
     void setUp() {
-        f = new ServiceFixture();                 // в фикстуре уже есть администратор «admin»
+        f = new ServiceFixture();
         admin2 = f.repository.addUser("admin2");
         promote(admin2);
         annaObject = f.create(f.alice, "Анна");
@@ -156,8 +156,8 @@ class MultipleAdminsTest {
 
     @Test
     void anyNumberOfAdminsCanBeAppointed() {
-        promote(f.bob);          // третий администратор
-        promote(f.alice);        // четвёртый — в том числе владелец объекта
+        promote(f.bob);
+        promote(f.alice);
 
         for (User user : List.of(f.admin, admin2, f.bob, f.alice)) {
             f.as(user);

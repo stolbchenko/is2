@@ -68,8 +68,13 @@ def finished(key):
     return sql(f"SELECT count(*) FROM pending_import_file WHERE storage_key='{key}'") == '0'
 
 
-def database_ready():
-    return subprocess.run(['pg_isready', '-q'], capture_output=True).returncode == 0
+def database_ready(host=None, port=None):
+    command = ['pg_isready', '-q']
+    if host:
+        command.extend(['-h', host])
+    if port:
+        command.extend(['-p', str(port)])
+    return subprocess.run(command, capture_output=True).returncode == 0
 
 
 def main():
@@ -78,6 +83,10 @@ def main():
     parser.add_argument('server_log', type=Path)
     parser.add_argument('--db-stop', default='docker compose stop -t 2 postgres')
     parser.add_argument('--db-start', default='docker compose start postgres')
+    parser.add_argument('--db-probe-host',
+                        help='Application DB endpoint, if it differs from the direct SQL verification host')
+    parser.add_argument('--db-probe-port', type=int,
+                        help='Application DB endpoint port, e.g. 25432 for the Helios relay')
     parser.add_argument('--s3-stop', default='docker compose stop -t 2 s3')
     parser.add_argument('--s3-start', default='docker compose start s3')
     parser.add_argument('--recovery-timeout', type=int, default=65,
@@ -161,18 +170,20 @@ def main():
                 assert 'PREPARED' in [item.text for item in ElementTree.parse(output).iter()]
                 try:
                     command(args.db_stop)
-                    assert not database_ready()
+                    assert not database_ready(args.db_probe_host, args.db_probe_port)
+                    if args.db_probe_host or args.db_probe_port:
+                        assert sql('SELECT 1') == '1', 'Direct SQL verification must remain available'
                     active.unlink()
                     response = future.result(timeout=75)
                     assert 'историю' in response['message'], response
                     assert object_request('GET', key, output) == 200 and output.read_bytes() == body
-                    print(f'DB DOWN: HTTP 503; S3 online; prepared object retained until decision recovered; key={key}')
+                    print(f'DB endpoint DOWN: HTTP 503; S3 online; prepared object retained until decision recovered; key={key}')
                 finally:
                     command(args.db_start)
             finally:
                 active.unlink(missing_ok=True)
 
-        wait_for(database_ready, 30, 'PostgreSQL restart')
+        wait_for(lambda: database_ready(args.db_probe_host, args.db_probe_port), 30, 'DB endpoint restart')
         assert totals() == before
         no_success(filename)
         wait_for(lambda: finished(key), args.recovery_timeout, 'recovery after PostgreSQL restart')

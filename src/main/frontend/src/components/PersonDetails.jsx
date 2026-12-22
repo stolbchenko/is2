@@ -15,7 +15,6 @@ export default function PersonDetails({ id, onClose, onEdit }) {
     loadPerson();
   }, [loadPerson]);
 
-  // Объект могли изменить в другой вкладке или другие пользователи
   useEffect(() => {
     const socket = connectUpdates((event) => {
       if (event.action === 'UPDATED' && event.id === id) {
@@ -25,7 +24,6 @@ export default function PersonDetails({ id, onClose, onEdit }) {
     return () => socket.close();
   }, [id, loadPerson]);
 
-  // Журнал виден владельцу и администратору — им объект и доступен для изменения
   const hasHistory = Boolean(person?.editable);
 
   return (

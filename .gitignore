@@ -13,10 +13,6 @@ __pycache__/
 jmeter.log
 *.jtl
 
-# Собирается из фронтенда при сборке WAR
-src/main/webapp/assets/
-src/main/webapp/index.html
-
 # Секреты не коммитим — см. SETUP.md
 .env
 *.local

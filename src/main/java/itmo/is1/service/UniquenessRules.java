@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
-/** Уникальность имени, новой локации и позиции внутри локации проверяется в бизнес-логике. */
 @ApplicationScoped
 public class UniquenessRules {
 

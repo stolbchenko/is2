@@ -28,10 +28,6 @@ function Diff({ changes }) {
   );
 }
 
-/**
- * Журнал изменений. С personId — записи одного объекта (вкладка в окне объекта), иначе — все
- * доступные пользователю. Кнопки отката показываются только администратору и только внутри окна объекта.
- */
 export default function ChangeList({ personId = null, allowRollback = false, onRolledBack = () => {} }) {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);

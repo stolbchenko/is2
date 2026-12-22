@@ -51,7 +51,6 @@ dependencies {
     testImplementation sourceSets.hikariAdapter.output
     testImplementation 'com.zaxxer:HikariCP:6.3.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // Интеграционные проверки включаются только при заданном IS1_TEST_JDBC_URL.
     testImplementation 'org.eclipse.persistence:org.eclipse.persistence.jpa:4.0.2'
     testImplementation 'org.infinispan:infinispan-core-jakarta:14.0.24.Final'
     testRuntimeOnly 'org.postgresql:postgresql:42.7.14'
@@ -95,13 +94,11 @@ tasks.register('npmBuildFrontend', Exec) {
     commandLine 'npm', 'run', 'build'
 }
 
-tasks.register('copyFrontend', Copy) {
-    dependsOn 'npmBuildFrontend'
-    from("${frontendDir}/dist")
-    into("${projectDir}/src/main/webapp")
-}
-
 war {
-    dependsOn 'copyFrontend', hikariRar
+    dependsOn 'npmBuildFrontend', hikariRar
+    webAppDirectory = file("${frontendDir}/dist")
+    webInf {
+        from('src/main/webapp/WEB-INF')
+    }
     archiveFileName = 'is1.war'
 }

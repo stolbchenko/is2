@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Журнал изменений в памяти: те же правила выборки, что у JPQL-запросов репозитория. */
 class InMemoryPersonChangeRepository extends PersonChangeRepository {
 
     final List<PersonChange> saved = new ArrayList<>();

@@ -37,7 +37,6 @@ class OptimisticLockingTest {
 
     @Test
     void twoAdminsEditTheSameObject_secondEditBasedOnStaleVersionIsRejected() {
-        // оба администратора открыли форму, когда версия была 1
         PersonRequest fromAdmin1 = ServiceFixture.withSame(anna, "Правка первого админа", "150");
         PersonRequest fromAdmin2 = ServiceFixture.withSame(anna, "Правка второго админа", "190");
 

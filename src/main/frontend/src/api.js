@@ -122,7 +122,6 @@ export function connectUpdates(onChange, onReconnect = () => {}) {
       try {
         onChange(JSON.parse(event.data));
       } catch {
-        // некорректное сообщение не должно ломать подписку
       }
     };
     socket.onclose = () => {

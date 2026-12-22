@@ -111,7 +111,6 @@ class ChangeLogTest {
         assertNull(entry.getAfterState(), "у удаления нет состояния «после»");
         assertEquals("Анна", PersonState.fromJson(entry.getBeforeState()).name());
         assertEquals(f.alice, entry.getOwner());
-        // и после удаления объекта журнал по нему доступен
         f.as(f.alice);
         assertEquals(2, f.journal().historyTotal(id));
     }
