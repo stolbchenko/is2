@@ -1,6 +1,7 @@
 package itmo.is1.storage;
 
 import itmo.is1.service.ApiException;
+import itmo.is1.service.ImportTrace;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,51 +48,51 @@ public class ImportFileStorage {
         s3.close();
     }
 
-    public void prepare(String key, byte[] content) {
+    public void prepare(ImportTrace trace, byte[] content) {
         try {
-            s3.putObject(request -> request.bucket(bucket).key(key).contentType("application/octet-stream")
+            s3.putObject(request -> request.bucket(bucket).key(trace.key()).contentType("application/octet-stream")
                             .tagging("import-state=PREPARED"),
                     RequestBody.fromBytes(content));
-            LOG.info(() -> "S3 | Файл сохранён | бакет=" + bucket + " | ключ=" + key + " | байт=" + content.length);
+            LOG.info(() -> "S3 | Файл сохранён | бакет=" + bucket + trace.fields() + " | байт=" + content.length);
         } catch (RuntimeException e) {
-            throw unavailable("сохранить", key, e);
+            throw unavailable("сохранить", trace, e);
         }
     }
 
-    public void commit(String key) {
+    public void commit(ImportTrace trace) {
         try {
-            s3.putObjectTagging(request -> request.bucket(bucket).key(key)
+            s3.putObjectTagging(request -> request.bucket(bucket).key(trace.key())
                     .tagging(tags -> tags.tagSet(software.amazon.awssdk.services.s3.model.Tag.builder()
                             .key("import-state").value("COMMITTED").build())));
-            LOG.info(() -> "S3 | Фаза COMMIT подтверждена | бакет=" + bucket + " | ключ=" + key);
+            LOG.info(() -> "S3 | Фаза COMMIT подтверждена | бакет=" + bucket + trace.fields());
         } catch (RuntimeException e) {
-            throw unavailable("зафиксировать", key, e);
+            throw unavailable("зафиксировать", trace, e);
         }
     }
 
-    public void delete(String key) {
+    public void delete(ImportTrace trace) {
         try {
-            s3.deleteObject(request -> request.bucket(bucket).key(key));
-            LOG.info(() -> "S3 | Очистка после отката завершена | бакет=" + bucket + " | ключ=" + key);
+            s3.deleteObject(request -> request.bucket(bucket).key(trace.key()));
+            LOG.info(() -> "S3 | Очистка после отката завершена | бакет=" + bucket + trace.fields());
         } catch (RuntimeException e) {
-            throw unavailable("удалить", key, e);
+            throw unavailable("удалить", trace, e);
         }
     }
 
-    public byte[] read(String key) {
+    public byte[] read(ImportTrace trace) {
         try {
-            byte[] content = s3.getObjectAsBytes(request -> request.bucket(bucket).key(key)).asByteArray();
-            LOG.info(() -> "S3 | Файл прочитан | бакет=" + bucket + " | ключ=" + key + " | байт=" + content.length);
+            byte[] content = s3.getObjectAsBytes(request -> request.bucket(bucket).key(trace.key())).asByteArray();
+            LOG.info(() -> "S3 | Файл прочитан | бакет=" + bucket + trace.fields() + " | байт=" + content.length);
             return content;
         } catch (NoSuchKeyException e) {
-            LOG.warning(() -> "S3 | Файл отсутствует | бакет=" + bucket + " | ключ=" + key + " | HTTP S3=404");
+            LOG.warning(() -> "S3 | Файл отсутствует | бакет=" + bucket + trace.fields() + " | HTTP S3=404");
             throw ApiException.notFound("file", "Файл импорта не найден в хранилище");
         } catch (RuntimeException e) {
-            throw unavailable("прочитать", key, e);
+            throw unavailable("прочитать", trace, e);
         }
     }
 
-    private ApiException unavailable(String action, String key, RuntimeException cause) {
+    private ApiException unavailable(String action, ImportTrace trace, RuntimeException cause) {
         String details;
         if (cause instanceof S3Exception response) {
             details = "HTTP S3=" + response.statusCode();
@@ -105,7 +106,7 @@ public class ImportFileStorage {
             }
             details = "ошибка клиента=" + root.getClass().getSimpleName();
         }
-        LOG.warning("S3 | Не удалось " + action + " файл | бакет=" + bucket + " | ключ=" + key + " | " + details);
+        LOG.warning("S3 | Не удалось " + action + " файл | бакет=" + bucket + trace.fields() + " | " + details);
         return ApiException.serviceUnavailable("Хранилище файлов временно недоступно");
     }
 }

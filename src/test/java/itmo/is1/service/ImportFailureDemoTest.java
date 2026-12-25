@@ -16,18 +16,18 @@ class ImportFailureDemoTest {
 
     @Test
     void disabledWithoutDirectory() {
-        assertDoesNotThrow(() -> new ImportFailureDemo(null).afterFilePrepared("imports/disabled"));
+        assertDoesNotThrow(() -> new ImportFailureDemo(null).afterFilePrepared(ImportTrace.forKey("imports/disabled")));
     }
 
     @Test
     void runtimeFailureIsConsumedOnceAndLeavesNoMarker() throws Exception {
         Files.writeString(directory.resolve("next"), "runtime-error");
         ImportFailureDemo demo = new ImportFailureDemo(directory);
-        var exception = assertThrows(IllegalStateException.class, () -> demo.afterFilePrepared("imports/test"));
+        var exception = assertThrows(IllegalStateException.class, () -> demo.afterFilePrepared(ImportTrace.forKey("imports/test")));
         assertTrue(exception.getMessage().contains("RuntimeException"));
         assertFalse(Files.exists(directory.resolve("next")));
         assertFalse(Files.exists(directory.resolve("active-test")));
-        assertDoesNotThrow(() -> demo.afterFilePrepared("imports/second"));
+        assertDoesNotThrow(() -> demo.afterFilePrepared(ImportTrace.forKey("imports/second")));
     }
 
     @Test
@@ -35,7 +35,7 @@ class ImportFailureDemoTest {
         Files.writeString(directory.resolve("next"), "pause-after-prepare");
         ImportFailureDemo demo = new ImportFailureDemo(directory);
         var task = new FutureTask<Void>(() -> {
-            demo.afterFilePrepared("imports/test");
+            demo.afterFilePrepared(ImportTrace.forKey("imports/test"));
             return null;
         });
         Thread thread = new Thread(task);
@@ -60,7 +60,7 @@ class ImportFailureDemoTest {
     void invalidCommandIsConsumedAndReported() throws Exception {
         Files.writeString(directory.resolve("next"), "unexpected");
         assertThrows(IllegalArgumentException.class,
-                () -> new ImportFailureDemo(directory).afterFilePrepared("imports/test"));
+                () -> new ImportFailureDemo(directory).afterFilePrepared(ImportTrace.forKey("imports/test")));
         assertFalse(Files.exists(directory.resolve("active-test")));
         assertFalse(Files.exists(directory.resolve("next")));
     }

@@ -16,6 +16,7 @@ import jakarta.transaction.Transactional.TxType;
 
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.logging.Logger;
 
 @ApplicationScoped
 public class ImportService {
@@ -27,6 +28,7 @@ public class ImportService {
     }
 
     private static final int MAX_ERROR_LENGTH = 4000;
+    private static final Logger LOG = Logger.getLogger(ImportService.class.getName());
 
     @Inject
     PersonService personService;
@@ -49,9 +51,15 @@ public class ImportService {
     @Inject
     ImportTwoPhaseCommit coordinator;
 
-    public ImportOperation importRecords(List<PersonImportRecord> records, String fileName, byte[] content,
-                                         ZonedDateTime startedAt) {
-        return coordinator.execute(content, key -> {
+    public void logStart(ImportTrace trace, String fileName) {
+        User user = requireCurrentUser();
+        String safeName = fileName == null ? "—" : fileName.replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}|]", "_");
+        LOG.info(() -> "IMPORT | Начало" + trace.fields() + " | userId=" + user.getId() + " | файл=" + safeName);
+    }
+
+    public ImportOperation importRecords(ImportTrace trace, List<PersonImportRecord> records, String fileName,
+                                         byte[] content, ZonedDateTime startedAt) {
+        return coordinator.execute(trace, content, key -> {
             List<Person> created = personService.importAll(records);
             return operations.save(
                     ImportOperation.success(requireCurrentUser(), created.size(), fileName, key, startedAt));
@@ -85,7 +93,9 @@ public class ImportService {
                 || (!user.isAdmin() && !user.getId().equals(operation.getUser().getId()))) {
             throw ApiException.notFound("file", "Файл импорта не найден");
         }
-        return new Download(operation.getFileName(), files.read(operation.getStorageKey()));
+        ImportTrace trace = ImportTrace.forKey(operation.getStorageKey());
+        trace.committed(operation.getId());
+        return new Download(operation.getFileName(), files.read(trace));
     }
 
     public record Download(String fileName, byte[] content) {

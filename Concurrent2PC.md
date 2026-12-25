@@ -73,7 +73,7 @@ python3 src/test/check_jmeter_imports.py --jmeter-log "$run_dir/jmeter.log" --be
 В другом терминале можно наблюдать решения с различными UUID:
 
 ```bash
-tail -f "$WILDFLY_HOME/standalone/log/server.log" | grep -E '2PC|S3 \|'
+tail -f "$WILDFLY_HOME/standalone/log/server.log" | grep -E 'IMPORT \||2PC|S3 \|'
 ```
 
 Преподавателю покажите результаты шагов `4.04` и `4.05а` (один успех, девять ожидаемых отказов), затем `4.07` и `4.08а` (десять успехов). Отдельно покажите результат сверки базы и бакета: 21 файл SUCCESS, 9 записей FAILED, 42 объекта и пустой журнал незавершённых решений. HTTP 400 от конфликтующего импорта и HTTP 404 от его отсутствующего файла являются ожидаемыми исходами успешных проверок JMeter.

@@ -28,11 +28,11 @@ public class ImportFailureDemo {
         return value == null || value.isBlank() ? null : Path.of(value);
     }
 
-    void afterFilePrepared(String key) {
+    void afterFilePrepared(ImportTrace trace) {
         if (directory == null) {
             return;
         }
-        String transactionId = key.substring("imports/".length());
+        String transactionId = trace.key().substring("imports/".length());
         Path claimed = directory.resolve("claimed-" + transactionId);
         Path active = directory.resolve("active-" + transactionId);
         try {
@@ -48,12 +48,12 @@ public class ImportFailureDemo {
             String command = Files.readString(claimed).trim();
             switch (command) {
                 case "runtime-error" -> {
-                    LOG.warning("2PC DEMO | RuntimeException после PREPARE S3 | ключ=" + key);
+                    LOG.warning("2PC DEMO | RuntimeException после PREPARE S3" + trace.fields());
                     throw new IllegalStateException("Демонстрационная RuntimeException после подготовки файла S3");
                 }
                 case "pause-after-prepare" -> {
                     Files.createFile(active);
-                    LOG.info("2PC DEMO | Пауза после PREPARE S3 | ключ=" + key + " | маркер=" + active.getFileName());
+                    LOG.info("2PC DEMO | Пауза после PREPARE S3" + trace.fields() + " | маркер=" + active.getFileName());
                     awaitRelease(active);
                 }
                 default -> throw new IllegalArgumentException("Неизвестная команда демонстрации импорта");
@@ -65,7 +65,7 @@ public class ImportFailureDemo {
                 Files.deleteIfExists(active);
                 Files.deleteIfExists(claimed);
             } catch (IOException e) {
-                LOG.warning("2PC DEMO | Не удалось удалить маркер | ключ=" + key);
+                LOG.warning("2PC DEMO | Не удалось удалить маркер" + trace.fields());
             }
         }
     }

@@ -1,5 +1,7 @@
 package itmo.is1.cache;
 
+import itmo.is1.entity.Coordinates;
+import itmo.is1.entity.Location;
 import itmo.is1.entity.Person;
 import org.eclipse.persistence.descriptors.RelationalDescriptor;
 import org.eclipse.persistence.sessions.server.ServerSession;
@@ -11,6 +13,30 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InfinispanIdentityMapTest {
+    @Test
+    void separatesIdenticalIdsAndCountsByEntity() {
+        ServerSession session = new ServerSession();
+        try (InfinispanL2Store store = new InfinispanL2Store()) {
+            session.setProperty(InfinispanL2Store.SESSION_PROPERTY, store);
+            for (Class<?> entity : InfinispanSessionCustomizer.ENTITIES) {
+                var descriptor = new RelationalDescriptor();
+                descriptor.setJavaClass(entity);
+                var map = new InfinispanIdentityMap(2, descriptor, session, false);
+                assertNull(map.getCacheKey(1, false));
+                var key = map.put(1, new Object(), 1, 0);
+                assertSame(key, map.getCacheKey(1, false));
+                if (entity == Coordinates.class) {
+                    assertSame(key, map.getCacheKey(1, false));
+                }
+            }
+            var counts = store.countsByEntity();
+            assertEquals(1, counts.get(Person.class.getSimpleName()).hits());
+            assertEquals(2, counts.get(Coordinates.class.getSimpleName()).hits());
+            assertEquals(1, counts.get(Location.class.getSimpleName()).hits());
+            counts.values().forEach(value -> assertEquals(1, value.misses()));
+        }
+    }
+
     @Test
     void storesTheSharedCacheKeysInInfinispanAndEvictsThroughEclipseLink() {
         ServerSession session = new ServerSession();
@@ -28,8 +54,9 @@ class InfinispanIdentityMapTest {
             assertEquals(2, map.getSize());
             assertSame(first, map.getCacheKey(1, false));
             assertNull(map.getCacheKey(2, false));
-            assertTrue(store.counts().hits() >= 2);
-            assertTrue(store.counts().misses() >= 1);
+            var counts = store.countsByEntity().get("Person");
+            assertTrue(counts.hits() >= 2);
+            assertTrue(counts.misses() >= 1);
         }
     }
 }

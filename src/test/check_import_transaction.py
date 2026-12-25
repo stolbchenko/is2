@@ -85,10 +85,20 @@ def main():
             upload(args.base_url, token, retry, body, 200)
             with args.server_log.open('rb') as log:
                 log.seek(start)
-                assert log.read().decode().count('S3 | Файл сохранён') == 1
+                retry_log = log.read().decode()
+            assert retry_log.count('S3 | Файл сохранён') == 1
             assert sql(f"SELECT last_value FROM {fixture}_attempt") == '2'
             assert sql(f"SELECT count(*) FROM person WHERE name='{fixture}'") == '1'
             key = sql(f"SELECT storage_key FROM import_operation WHERE file_name='{retry}' AND status='SUCCESS'")
+            retry_line = re.search(r'2PC \| Повтор \| ключ=' + re.escape(key)
+                                   + r' \| requestId=([0-9a-f-]+) \| SQLState=40001 \| попытка=2', retry_log)
+            assert retry_line, retry_log
+            context = f"ключ={key} | requestId={retry_line.group(1)}"
+            assert f'2PC | Фаза 1 PREPARE | {context} | попытка=1' in retry_log
+            assert f'2PC | Фаза 1 PREPARE | {context} | попытка=2' in retry_log
+            operation_id = sql(f"SELECT id FROM import_operation WHERE storage_key='{key}'")
+            assert f'2PC | Решение COMMIT зафиксировано | {context} | operationId={operation_id}' in retry_log
+            assert 'operationId=' not in retry_log[:retry_log.index('2PC | Решение COMMIT зафиксировано')]
             assert object_request('GET', key, output) == 200 and output.read_bytes() == body
             assert sql(f"SELECT count(*) FROM pending_import_file WHERE storage_key='{key}'") == '0'
             assert object_request('GET', key + '?tagging', output) == 200

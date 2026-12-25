@@ -1,5 +1,6 @@
 package itmo.is1.storage;
 
+import itmo.is1.service.ImportTrace;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,15 +27,15 @@ class ImportDecisionDeliveryTest {
     void configure() {
         delivery.files = new ImportFileStorage() {
             @Override
-            public void commit(String key) {
-                assertEquals(KEY, key);
+            public void commit(ImportTrace trace) {
+                assertEquals(KEY, trace.key());
                 if (storageDown) throw new IllegalStateException("S3 offline");
                 events.add("commit");
             }
 
             @Override
-            public void delete(String key) {
-                assertEquals(KEY, key);
+            public void delete(ImportTrace trace) {
+                assertEquals(KEY, trace.key());
                 if (storageDown) throw new IllegalStateException("S3 offline");
                 events.add("abort");
             }
@@ -60,12 +61,12 @@ class ImportDecisionDeliveryTest {
     void retryAfterFailurePreservesDecisionAndAcknowledgesOnlyOnSuccess(Failure failure) {
         storageDown = failure.storageDown();
         databaseDown = failure.databaseDown();
-        delivery.deliverOrRetry(KEY, failure.decision());
+        delivery.deliverOrRetry(ImportTrace.forKey(KEY), failure.decision());
         assertTrue(events.stream().noneMatch(event -> event.startsWith("ack-")));
         assertEquals(storageDown ? 0 : 1, events.size());
 
         storageDown = databaseDown = false;
-        delivery.deliver(KEY, failure.decision());
+        delivery.deliver(ImportTrace.forKey(KEY), failure.decision());
         String action = failure.decision() == Decision.COMMIT ? "commit" : "abort";
         assertEquals(failure.storageDown() ? List.of(action, "ack-" + failure.decision())
                 : List.of(action, action, "ack-" + failure.decision()), events);
@@ -74,15 +75,15 @@ class ImportDecisionDeliveryTest {
     @ParameterizedTest
     @EnumSource(value = Decision.class, names = {"PREPARING", "ABSENT"})
     void refusesToDeliverWhenNoDecisionExists(Decision decision) {
-        assertThrows(IllegalArgumentException.class, () -> delivery.deliver(KEY, decision));
+        assertThrows(IllegalArgumentException.class, () -> delivery.deliver(ImportTrace.forKey(KEY), decision));
         assertTrue(events.isEmpty());
     }
 
     @ParameterizedTest
     @EnumSource(value = Decision.class, names = {"COMMIT", "ABORT"})
     void duplicateDeliveryRepeatsSameAction(Decision decision) {
-        delivery.deliver(KEY, decision);
-        delivery.deliver(KEY, decision);
+        delivery.deliver(ImportTrace.forKey(KEY), decision);
+        delivery.deliver(ImportTrace.forKey(KEY), decision);
         String action = decision == Decision.COMMIT ? "commit" : "abort";
         assertEquals(List.of(action, "ack-" + decision, action, "ack-" + decision), events);
     }

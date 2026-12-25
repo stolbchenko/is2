@@ -6,6 +6,8 @@ import jakarta.persistence.PersistenceUnit;
 import org.eclipse.persistence.jpa.JpaEntityManagerFactory;
 import org.eclipse.persistence.sessions.server.ServerSession;
 
+import java.util.Map;
+
 @ApplicationScoped
 public class JpaCacheStatistics {
     @PersistenceUnit(unitName = "is1PU")
@@ -23,10 +25,15 @@ public class JpaCacheStatistics {
 
     public Snapshot snapshot() {
         ServerSession session = entityManagerFactory.unwrap(JpaEntityManagerFactory.class).getServerSession();
-        InfinispanL2Store.Counts counts = InfinispanL2Store.of(session).counts();
-        return new Snapshot(loggingEnabled, counts.hits(), counts.misses());
+        Map<String, Counts> entities = InfinispanL2Store.of(session).countsByEntity();
+        long hits = entities.values().stream().mapToLong(Counts::hits).sum();
+        long misses = entities.values().stream().mapToLong(Counts::misses).sum();
+        return new Snapshot(loggingEnabled, hits, misses, entities);
     }
 
-    public record Snapshot(boolean loggingEnabled, long hits, long misses) {
+    public record Counts(long hits, long misses) {
+    }
+
+    public record Snapshot(boolean loggingEnabled, long hits, long misses, Map<String, Counts> entities) {
     }
 }

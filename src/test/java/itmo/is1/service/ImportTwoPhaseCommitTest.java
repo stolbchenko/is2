@@ -14,7 +14,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.UUID;
+import java.util.function.IntFunction;
 
 import static itmo.is1.storage.PendingImportFiles.Decision;
 import static org.junit.jupiter.api.Assertions.*;
@@ -83,14 +84,14 @@ class ImportTwoPhaseCommitTest {
         };
         coordinator.transactions = new TransactionRunner() {
             @Override
-            public <T> T serializable(Supplier<T> work) {
+            public <T> T serializableImport(ImportTrace context, IntFunction<T> work) {
                 attempts++;
-                T result = work.get();
+                T result = work.apply(attempts);
                 if (retryOnce) {
                     // SQL serialization rollback and normal retry with the same reservation.
                     attempts++;
                     uncommitted = null;
-                    result = work.get();
+                    result = work.apply(attempts);
                 }
                 failAt(Fault.COMMIT_REJECTED);
                 failAt(Fault.ABORT_WITH_PHASE_TWO_LOST);
@@ -104,7 +105,8 @@ class ImportTwoPhaseCommitTest {
         };
         coordinator.files = new ImportFileStorage() {
             @Override
-            public void prepare(String key, byte[] bytes) {
+            public void prepare(ImportTrace context, byte[] bytes) {
+                String key = context.key();
                 assertEquals(KEY, key);
                 assertEquals(Decision.PREPARING, durable);
                 uploads++;
@@ -116,7 +118,7 @@ class ImportTwoPhaseCommitTest {
         };
         coordinator.delivery = new ImportDecisionDelivery() {
             @Override
-            public void deliverOrRetry(String key, Decision decision) {
+            public void deliverOrRetry(ImportTrace context, Decision decision) {
                 assertEquals(decision, durable);
                 trace.add("deliver-" + decision);
                 if (fault == Fault.COMMIT_WITH_PHASE_TWO_LOST || fault == Fault.ABORT_WITH_PHASE_TWO_LOST) {
@@ -139,7 +141,7 @@ class ImportTwoPhaseCommitTest {
     }
 
     private ImportOperation execute(byte[] bytes) {
-        return coordinator.execute(bytes, key -> {
+        return coordinator.execute(new ImportTrace(UUID.randomUUID()), bytes, key -> {
             failAt(Fault.DATABASE_PREPARE);
             trace.add("prepare-db");
             prepared = ImportOperation.success(new User(), 1, "test.json", key, ZonedDateTime.now());

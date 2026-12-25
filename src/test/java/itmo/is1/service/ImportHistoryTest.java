@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
+import java.util.UUID;
+import java.util.function.IntFunction;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -101,11 +102,12 @@ class ImportHistoryTest {
         };
         service.coordinator.delivery = new ImportDecisionDelivery() {
             @Override
-            public void deliverOrRetry(String key, Decision decision) {}
+            public void deliverOrRetry(ImportTrace context, Decision decision) {}
         };
         service.coordinator.files = new ImportFileStorage() {
             @Override
-            public void prepare(String key, byte[] bytes) {
+            public void prepare(ImportTrace context, byte[] bytes) {
+                String key = context.key();
                 assertEquals(1, transactions.calls);
                 assertEquals(key, operations.saved.get(0).getStorageKey());
                 assertArrayEquals(new byte[]{1, 2}, bytes);
@@ -132,7 +134,7 @@ class ImportHistoryTest {
     void successfulImportIsRecordedWithAddedCountInSameTransaction() {
         as(alice);
 
-        ImportOperation operation = service.importRecords(
+        ImportOperation operation = service.importRecords(new ImportTrace(UUID.randomUUID()),
                 List.of(record("A", "1"), record("B", "2")), "persons.json", new byte[]{1, 2}, STARTED);
 
         assertEquals(ImportStatus.SUCCESS, operation.getStatus());
@@ -150,8 +152,8 @@ class ImportHistoryTest {
         as(alice);
         transactions = new DirectTransactionRunner() {
             @Override
-            public <T> T serializable(Supplier<T> work) {
-                super.serializable(work);
+            public <T> T serializableImport(ImportTrace context, IntFunction<T> work) {
+                super.serializableImport(context, work);
                 reservationExists = false;
                 databaseOffline = loseDatabaseConnection;
                 throw new IllegalStateException("Потерян ответ на COMMIT");
@@ -163,7 +165,7 @@ class ImportHistoryTest {
     @Test
     void committedImportIsReturnedWhenCommitAcknowledgementIsLost() {
         loseCommitAcknowledgement(false);
-        ImportOperation result = service.importRecords(List.of(record("A", "1")), "a.json", new byte[]{1, 2}, STARTED);
+        ImportOperation result = service.importRecords(new ImportTrace(UUID.randomUUID()), List.of(record("A", "1")), "a.json", new byte[]{1, 2}, STARTED);
         assertEquals(ImportStatus.SUCCESS, result.getStatus());
         assertEquals(List.of(result), operations.saved);
     }
@@ -172,7 +174,7 @@ class ImportHistoryTest {
     void reportsUnknownOutcomeWhenCommitCannotBeChecked() {
         loseCommitAcknowledgement(true);
         assertThrows(ImportService.UnknownOutcome.class, () ->
-                service.importRecords(List.of(record("A", "1")), "a.json", new byte[]{1, 2}, STARTED));
+                service.importRecords(new ImportTrace(UUID.randomUUID()), List.of(record("A", "1")), "a.json", new byte[]{1, 2}, STARTED));
         assertEquals(1, operations.saved.size());
         assertEquals(ImportStatus.SUCCESS, operations.saved.get(0).getStatus());
     }
@@ -180,7 +182,7 @@ class ImportHistoryTest {
     @Test
     void failedImportCreatesNoObjectsAndIsRecordedWithoutCount() {
         as(alice);
-        ImportException error = assertThrows(ImportException.class, () -> service.importRecords(
+        ImportException error = assertThrows(ImportException.class, () -> service.importRecords(new ImportTrace(UUID.randomUUID()),
                 List.of(record("A", "1"), record("", "2")), "bad.json", new byte[]{1, 2}, STARTED));
         assertTrue(operations.saved.isEmpty(), "запись SUCCESS не должна появиться");
         assertTrue(repository.persons.isEmpty(), "ни один объект не создан");
@@ -265,7 +267,8 @@ class ImportHistoryTest {
         AtomicInteger storageReads = new AtomicInteger();
         service.files = new ImportFileStorage() {
             @Override
-            public byte[] read(String key) {
+            public byte[] read(ImportTrace context) {
+                String key = context.key();
                 assertEquals("imports/file", key);
                 storageReads.incrementAndGet();
                 return content;

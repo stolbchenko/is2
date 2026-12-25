@@ -166,11 +166,11 @@ public class PersonRepository {
     }
 
     public Coordinates findCoordinates(Integer id) {
-        return em.find(Coordinates.class, id);
+        return em.find(Coordinates.class, id, BYPASS_L2);
     }
 
     public Location findLocation(Integer id) {
-        return em.find(Location.class, id);
+        return em.find(Location.class, id, BYPASS_L2);
     }
 
     public List<Coordinates> allCoordinates() {

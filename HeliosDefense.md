@@ -1,5 +1,7 @@
 # Развёртывание ИС2 на Helios и защита лабораторной работы
 
+Для уже установленного приложения используйте [сценарии защиты со скриптами](scripts/README.md). Там описаны запуск сервисов, проверки на сайте, три отказа и JMeter. Вариант со скриптами использует SSH-туннель для отказа БД и работает на Helios без Python.
+
 Инструкция рассчитана на актуальные архивы в [репозитории IS2](https://github.com/stolbchenko/is2/tree/main/build/libs), WildFly 31.0.1.Final, Java 17 и S3-совместимый SeaweedFS 4.58. Код и оба архива уже собраны. Полный контрольный прогон проекта на тестовом стенде прошёл 252 Java-теста и 2142 шага JMeter.
 
 На Helios приложению потребуется доступ к вашей БД `studs` с пользователем `s467604`. На существующей установке HikariCP уже подключался к кафедральной БД, SeaweedFS отвечал на порту 31024, а WildFly обслуживал приложение на порту 16850. Повторный запуск и полный прогон отказов и JMeter на Helios ещё требуют проверки из-за ранее наблюдавшихся ошибок Metaspace и создания потока JVM. Кафедральные материалы используют SSH на порту 2222 и PostgreSQL по имени `pg`. [Подключение SSH](https://se.ifmo.ru/~ninomt/info.html) · [Материалы кафедры по PostgreSQL](https://se.ifmo.ru/documents/10180/1708895/prog2-04-25_se.pdf/bab7ece0-10b8-ee5b-7ddf-4399fa39118d?t=1747809975265#page=15) · [WildFly 31 и Java 17](https://www.wildfly.org/news/2024/01/25/WildFly31-Released/)
@@ -289,7 +291,7 @@ RAR разворачивается первым и регистрирует `jav
 
 ```sh
 tail -f "$HOME/is2-runtime/wildfly-31.0.1.Final/standalone/log/server.log" | \
-  grep -E 'IS1-PostgreSQL|Is1HikariDS|JPA L2 cache|Infinispan|2PC|S3 \|'
+  grep -E 'IS1-PostgreSQL|Is1HikariDS|JPA L2 cache|Infinispan|IMPORT \||2PC|S3 \|'
 ```
 
 ## 7. Пробросить порты на Mac
@@ -462,7 +464,7 @@ db "SELECT count(*) FROM pg_stat_activity WHERE usename=current_user AND datname
 
 ## 10. Защита. L2 JPA Cache — EclipseLink и Infinispan
 
-Покажите отчёт [L2Cache.md](L2Cache.md). Кэш общий для JPA-контекстов WildFly, хранит `Person` в heap в локальном режиме. Лимит карты EclipseLink — 1000 записей, время актуальности — 10 минут. CDI Interceptor пишет приращения и общие значения попаданий и промахов.
+Покажите отчёт [L2Cache.md](L2Cache.md). Кэш общий для JPA-контекстов WildFly, хранит `Person`, `Coordinates` и `Location` в heap в локальном режиме. Лимит каждой карты EclipseLink — 1000 записей, время актуальности — 10 минут. CDI Interceptor пишет приращения и общие значения попаданий и промахов по каждому типу.
 
 Для холодного чтения создайте отдельную тестовую карточку напрямую SQL, чтобы EclipseLink её ещё не читал и не кэшировал. Это специальная фикстура только для демонстрации L2.
 
@@ -492,12 +494,22 @@ curl -fsS "$api/persons/$TEST_PERSON_ID" -H "$auth" -o /dev/null
 curl -fsS "$api/cache/statistics" -H "$auth"
 ```
 
-Первое чтение увеличит `misses`, повторное — `hits`. Конкретные приращения зависят от внутренних обращений EclipseLink. Например, на тестовом стенде наблюдались строки:
+Для каждого вызова появятся три строки с общим `callId` и ID карточки. В поле `EclipseLink за вызов` первое чтение покажет промахи по всем трём типам, повторное — попадание у `Person`. В поле `Infinispan всего` видны общие счётчики региона, которые API возвращает в `entities`. При повторном чтении карточки EclipseLink может использовать её связи без отдельного поиска ключей. Для демонстрации попаданий по координатам и локациям используйте дополнительные карточки с общими связями по [сценарию измерения](L2Cache.md#сравнение-числа-sql-запросов).
 
 ```text
-JPA L2 cache | Infinispan/Person | PersonResource.byId | за интервал hits=+0, misses=+1 | всего hits=0, misses=1
-JPA L2 cache | Infinispan/Person | PersonResource.byId | за интервал hits=+1, misses=+0 | всего hits=1, misses=1
+JPA L2 cache | Person | PersonResource.byId | callId=6834b07b-… | personId=1 | EclipseLink за вызов hits=0, misses=2 | Infinispan всего hits=0, misses=3
+JPA L2 cache | Person | PersonResource.byId | callId=dd684a6c-… | personId=1 | EclipseLink за вызов hits=1, misses=0 | Infinispan всего hits=1, misses=3
 ```
+
+Для параллельной проверки подготовьте ещё одну непрочитанную карточку с собственными координатами и локацией. Укажите её ID в `COLD_PERSON_ID` и выполните оба запроса одновременно.
+
+```bash
+curl -fsS "$api/persons/$TEST_PERSON_ID" -H "$auth" -o /dev/null &
+curl -fsS "$api/persons/$COLD_PERSON_ID" -H "$auth" -o /dev/null &
+wait
+```
+
+Для прогретой карточки ожидается попадание, для холодной — промах. Сверьте строки по `personId` и `callId`. Общие счётчики могут совпасть, если оба запроса завершили поиск ключей до записи журнала.
 
 Теперь выключите журналирование и снова прочитайте карточку:
 

@@ -83,12 +83,25 @@ def main():
             log.seek(log_start)
             lines = log.read().decode()
         pattern = (r'S3 \| Файл (сохранён|прочитан) \| бакет=([^ |]+) \| '
-                   r'ключ=(imports/[0-9a-f-]+) \| байт=(\d+)')
+                   r'ключ=(imports/[0-9a-f-]+)(?: \| requestId=[0-9a-f-]+)?'
+                   r'(?: \| operationId=\d+)? \| байт=(\d+)')
         events = re.findall(pattern, lines)
         writes = [event[1:] for event in events if event[0] == 'сохранён']
         reads = [event[1:] for event in events if event[0] == 'прочитан']
         assert [int(size) for _, _, size in writes] == [len(valid)], events
         assert reads == [writes[0], writes[0]], events
+        starts = re.findall(r'IMPORT \| Начало \| requestId=([0-9a-f-]+) \| userId=(\d+) \| файл='
+                            + re.escape(filename), lines)
+        assert len(starts) == 2 and starts[0][0] != starts[1][0], starts
+        assert starts[0][1] == starts[1][1], starts
+        key = writes[0][1]
+        success = f"ключ={key} | requestId={starts[0][0]}"
+        committed = f"{success} | operationId={ok['operationId']}"
+        assert f'2PC | Фаза 1 PREPARE | {success} | попытка=1' in lines
+        assert f'2PC | Решение COMMIT зафиксировано | {committed}' in lines
+        assert f'Фаза COMMIT подтверждена | бакет={writes[0][0]} | {committed}' in lines
+        assert f"статус=FAILED | requestId={starts[1][0]} | operationId={rows['FAILED']['id']}" in lines
+        assert lines.count(f"ключ={key} | operationId={ok['operationId']} | байт={len(valid)}") == 2
     print('S3 import verified: original bytes, failed import, same names, owner/admin access and private downloads.')
 
 

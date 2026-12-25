@@ -33,42 +33,47 @@ public class ImportTwoPhaseCommit {
     @Inject
     ImportFailureDemo demo;
 
-    public ImportOperation execute(byte[] content, Function<String, ImportOperation> prepareDatabase) {
+    public ImportOperation execute(ImportTrace trace, byte[] content, Function<String, ImportOperation> prepareDatabase) {
         String key = journal.reserve();
+        trace.reserved(key);
         AtomicReference<FileVote> vote = new AtomicReference<>(FileVote.NOT_REQUESTED);
         ImportOperation result;
         try {
-            result = transactions.serializable(() -> {
+            result = transactions.serializableImport(trace, attempt -> {
+                LOG.info(() -> "2PC | Фаза 1 PREPARE" + trace.fields() + " | попытка=" + attempt);
                 journal.beginPrepare(key);
-                LOG.info(() -> "2PC | Фаза 1 PREPARE | ключ=" + key);
                 ImportOperation prepared = prepareDatabase.apply(key);
                 if (vote.get() != FileVote.PREPARED) {
                     vote.set(FileVote.UNCERTAIN);
-                    files.prepare(key, content);
+                    files.prepare(trace, content);
                     vote.set(FileVote.PREPARED);
-                    demo.afterFilePrepared(key);
+                    demo.afterFilePrepared(trace);
                 }
                 // Do not announce a global COMMIT until PostgreSQL has actually committed.
                 journal.decideCommit(key);
                 return prepared;
             });
         } catch (RuntimeException failure) {
-            return resolveFailure(key, vote.get(), failure);
+            return resolveFailure(trace, vote.get(), failure);
         }
-        LOG.info(() -> "2PC | Решение COMMIT зафиксировано | ключ=" + key);
-        delivery.deliverOrRetry(key, Decision.COMMIT);
+        trace.committed(result.getId());
+        LOG.info(() -> "2PC | Решение COMMIT зафиксировано" + trace.fields());
+        delivery.deliverOrRetry(trace, Decision.COMMIT);
         return result;
     }
 
-    private ImportOperation resolveFailure(String key, FileVote vote, RuntimeException failure) {
+    private ImportOperation resolveFailure(ImportTrace trace, FileVote vote, RuntimeException failure) {
+        String key = trace.key();
         Decision decision;
         try {
             decision = journal.decideAbort(key, vote == FileVote.UNCERTAIN);
             if (decision == Decision.COMMIT || decision == Decision.ABSENT) {
                 ImportOperation committed = operations.findByStorageKey(key);
                 if (committed != null) {
+                    trace.committed(committed.getId());
+                    LOG.info(() -> "2PC | COMMIT подтверждён по истории" + trace.fields());
                     if (decision == Decision.COMMIT) {
-                        delivery.deliverOrRetry(key, decision);
+                        delivery.deliverOrRetry(trace, decision);
                     }
                     return committed;
                 }
@@ -78,13 +83,13 @@ public class ImportTwoPhaseCommit {
             }
         } catch (RuntimeException resolutionFailure) {
             failure.addSuppressed(resolutionFailure);
-            LOG.warning("2PC | Решение уточнит восстановление | ключ=" + key);
+            LOG.warning("2PC | Решение уточнит восстановление" + trace.fields());
             throw new ImportService.UnknownOutcome(failure);
         }
 
-        LOG.info(() -> "2PC | Решение ABORT | ключ=" + key);
+        LOG.info(() -> "2PC | Решение ABORT" + trace.fields());
         if (decision == Decision.ABORT && vote != FileVote.UNCERTAIN) {
-            delivery.deliverOrRetry(key, Decision.ABORT);
+            delivery.deliverOrRetry(trace, Decision.ABORT);
         }
         throw failure;
     }

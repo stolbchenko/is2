@@ -150,6 +150,13 @@ def main():
         log = log_after(args.server_log, offset)
         assert 'S3 | Файл сохранён' in log and '2PC DEMO | RuntimeException' in log
         assert 'решение=ABORT' in log
+        request_id = re.search(r'2PC \| Фаза 1 PREPARE \| ключ=' + re.escape(key)
+                               + r' \| requestId=([0-9a-f-]+)', log).group(1)
+        context = f'ключ={key} | requestId={request_id}'
+        failed_id = sql(f"SELECT id FROM import_operation WHERE file_name='{filename}' AND status='FAILED'")
+        assert f'2PC | Решение ABORT | {context}' in log
+        assert f'IMPORT | История зафиксирована | статус=FAILED | {context} | operationId={failed_id}' in log
+        assert 'operationId=' not in log[:log.index('IMPORT | История зафиксирована')]
         assert object_request('GET', key, output) == 404 and finished(key)
         print(f'RUNTIME: exception after successful S3 PUT; PostgreSQL and S3 online; both rolled back; key={key}')
 
@@ -176,6 +183,9 @@ def main():
                     active.unlink()
                     response = future.result(timeout=75)
                     assert 'историю' in response['message'], response
+                    log = log_after(args.server_log, offset)
+                    assert f'Решение уточнит восстановление | ключ={key} | requestId=' in log
+                    assert 'operationId=' not in log
                     assert object_request('GET', key, output) == 200 and output.read_bytes() == body
                     print(f'DB endpoint DOWN: HTTP 503; S3 online; prepared object retained until decision recovered; key={key}')
                 finally:

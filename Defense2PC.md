@@ -18,7 +18,7 @@
 3. Откройте второй терминал с журналом WildFly:
 
    ```bash
-   tail -n 0 -f "$WILDFLY_HOME/standalone/log/server.log" | grep -E '2PC|S3 \|'
+   tail -n 0 -f "$WILDFLY_HOME/standalone/log/server.log" | grep -E 'IMPORT \||2PC|S3 \|'
    ```
 
 4. Войдите в приложение. Для команд HTTP ниже используйте JWT пользователя в переменной `IS1_TEST_OWNER_TOKEN`. Перед каждым сценарием берите отдельный корректный JSON с уникальными значениями имени и локации. Удобно приготовить файлы заранее:

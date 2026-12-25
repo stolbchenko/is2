@@ -108,6 +108,8 @@ public class PendingImportFiles {
                 .setParameter(1, key).setParameter(2, decision.name()).executeUpdate();
     }
 
+    // Каждый проход таймера получает соединение в новой JTA-транзакции после обрыва связи.
+    @Transactional(REQUIRES_NEW)
     @SuppressWarnings("unchecked")
     public List<String> recoverable() {
         return em.createNativeQuery("""

@@ -16,6 +16,7 @@ import itmo.is1.security.Secured;
 import itmo.is1.service.ApiException;
 import itmo.is1.service.ImportException;
 import itmo.is1.service.ImportService;
+import itmo.is1.service.ImportTrace;
 import itmo.is1.service.PersonImportParser;
 import itmo.is1.service.PersonService;
 import itmo.is1.service.RollbackTarget;
@@ -41,6 +42,7 @@ import java.io.InputStream;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -141,6 +143,7 @@ public class PersonResource {
     @Path("/import")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     public Map<String, Object> importFile(List<EntityPart> parts) {
+        ImportTrace trace = new ImportTrace(UUID.randomUUID());
         ZonedDateTime startedAt = ZonedDateTime.now();
         String fileName = null;
         try {
@@ -149,23 +152,24 @@ public class PersonResource {
                     .findFirst()
                     .orElseThrow(() -> new ImportException("Файл для импорта не передан"));
             fileName = file.getFileName().orElse(null);
+            importService.logStart(trace, fileName);
             byte[] content = readFile(file);
             var records = PersonImportParser.parse(new ByteArrayInputStream(content));
-            ImportOperation operation = importService.importRecords(records, fileName, content, startedAt);
+            ImportOperation operation = importService.importRecords(trace, records, fileName, content, startedAt);
             return Map.of("operationId", operation.getId(), "imported", operation.getAddedCount());
         } catch (ImportService.UnknownOutcome e) {
             throw ApiException.serviceUnavailable(e.getMessage());
         } catch (ImportException e) {
-            recordFailure(e, fileName, startedAt);
+            recordFailure(trace, e, fileName, startedAt);
             throw e;
         } catch (ApiException e) {
-            recordFailure(new ImportException(e.getMessage()), fileName, startedAt);
+            recordFailure(trace, new ImportException(e.getMessage()), fileName, startedAt);
             throw e;
         } catch (RuntimeException e) {
             ImportException failure = new ImportException(
                     "Импорт отменён из-за ошибки при выполнении операции, ни один объект не создан",
                     List.of(rootMessage(e)));
-            recordFailure(failure, fileName, startedAt);
+            recordFailure(trace, failure, fileName, startedAt);
             throw failure;
         }
     }
@@ -183,11 +187,13 @@ public class PersonResource {
         }
     }
 
-    private void recordFailure(ImportException error, String fileName, ZonedDateTime startedAt) {
+    private void recordFailure(ImportTrace trace, ImportException error, String fileName, ZonedDateTime startedAt) {
         try {
-            importService.recordFailure(error, fileName, startedAt);
+            ImportOperation failure = importService.recordFailure(error, fileName, startedAt);
+            trace.committed(failure.getId());
+            LOG.info(() -> "IMPORT | История зафиксирована | статус=FAILED" + trace.fields());
         } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Не удалось записать неудачную операцию импорта в историю", e);
+            LOG.log(Level.WARNING, "IMPORT | Не удалось записать ошибку в историю" + trace.fields(), e);
         }
     }
 

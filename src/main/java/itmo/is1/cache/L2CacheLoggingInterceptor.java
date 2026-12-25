@@ -5,7 +5,9 @@ import jakarta.inject.Inject;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
+import jakarta.ws.rs.PathParam;
 
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -23,30 +25,43 @@ public class L2CacheLoggingInterceptor {
         if (!statistics.isLoggingEnabled()) {
             return context.proceed();
         }
-        JpaCacheStatistics.Snapshot before = snapshotForLog();
-        try {
+        L2CallStatistics call = L2CallStatistics.open();
+        try (call) {
             return context.proceed();
         } finally {
-            if (before != null && statistics.isLoggingEnabled()) {
-                JpaCacheStatistics.Snapshot after = snapshotForLog();
-                if (after != null) {
-                    var method = context.getMethod();
-                    LOG.info(() -> ("JPA L2 cache | Infinispan/Person | %s.%s"
-                            + " | за интервал hits=%+d, misses=%+d | всего hits=%d, misses=%d").formatted(
-                            method.getDeclaringClass().getSimpleName(), method.getName(),
-                            after.hits() - before.hits(), after.misses() - before.misses(),
-                            after.hits(), after.misses()));
-                }
+            if (statistics.isLoggingEnabled()) {
+                logCall(context, call);
             }
         }
     }
 
-    private JpaCacheStatistics.Snapshot snapshotForLog() {
+    private void logCall(InvocationContext context, L2CallStatistics call) {
         try {
-            return statistics.snapshot();
+            var method = context.getMethod();
+            String operation = method.getDeclaringClass().getSimpleName() + "." + method.getName();
+            String callId = UUID.randomUUID().toString();
+            String personId = personId(context);
+            statistics.snapshot().entities().forEach((entity, total) -> {
+                var local = call.counts(entity);
+                LOG.info(() -> ("JPA L2 cache | %s | %s | callId=%s%s"
+                        + " | EclipseLink за вызов hits=%d, misses=%d"
+                        + " | Infinispan всего hits=%d, misses=%d").formatted(
+                        entity, operation, callId, personId, local.hits(), local.misses(),
+                        total.hits(), total.misses()));
+            });
         } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Не удалось получить статистику L2 Infinispan для Person", e);
-            return null;
+            LOG.log(Level.WARNING, "Не удалось записать статистику L2", e);
         }
+    }
+
+    private String personId(InvocationContext context) {
+        var parameters = context.getMethod().getParameters();
+        for (int i = 0; i < parameters.length; i++) {
+            PathParam path = parameters[i].getAnnotation(PathParam.class);
+            if (path != null && path.value().equals("id")) {
+                return " | personId=" + context.getParameters()[i];
+            }
+        }
+        return "";
     }
 }

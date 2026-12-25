@@ -37,6 +37,8 @@ EclipseLink использует JTA datasource `java:jboss/datasources/Is1Hikar
 
 У WildFly есть собственный кэш управляемых JDBC-обёрток. В [`ironjacamar.xml`](src/hikariAdapter/resources/META-INF/ironjacamar.xml) для него заданы минимум `0`, максимум `12`, ожидание до `5 500 мс` и порог простоя `1 минута`. Обёртка удерживает выданное HikariCP соединение до своего освобождения. Пока оно выдано, HikariCP учитывает его в лимите 12. Таймер простоя HikariCP действует после возврата соединения.
 
+При повторной выдаче обёртки IronJacamar выполняет `validate-on-match`. В [HikariManagedConnectionFactory.java](src/hikariAdapter/java/itmo/is1/db/HikariManagedConnectionFactory.java) для этой проверки задан `JDBC4ValidConnectionChecker` с `pingTimeOut=2` секунды. Он вызывает `Connection.isValid(2)`. Это позволяет WildFly отбраковать соединение после обрыва связи даже при повторной выдаче обёртки без обращения за новым соединением к HikariCP.
+
 [Документация HikariCP по настройке](https://github.com/brettwooldridge/HikariCP/tree/HikariCP-6.3.3#-configuration-knobs-baby) · [Документация WildFly 31 по Jakarta Connectors](https://docs.wildfly.org/31/wildscribe/subsystem/resource-adapters/resource-adapter/connection-definitions/index.html)
 
 ### Сборка и запуск

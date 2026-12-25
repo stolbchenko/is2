@@ -1,5 +1,6 @@
 package itmo.is1.storage;
 
+import itmo.is1.service.ImportTrace;
 import jakarta.ejb.Schedule;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.TransactionAttribute;
@@ -34,7 +35,7 @@ public class ImportFileRecovery {
             try {
                 Decision decision = journal.decideExpired(key);
                 if (decision == Decision.COMMIT || decision == Decision.ABORT) {
-                    delivery.deliverOrRetry(key, decision);
+                    delivery.deliverOrRetry(ImportTrace.forKey(key), decision);
                 }
             } catch (RuntimeException e) {
                 LOG.warning("2PC | Восстановление будет повторено | ключ=" + key + " | ошибка=" + e.getClass().getSimpleName());

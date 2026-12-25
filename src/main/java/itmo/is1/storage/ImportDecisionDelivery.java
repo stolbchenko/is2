@@ -1,5 +1,6 @@
 package itmo.is1.storage;
 
+import itmo.is1.service.ImportTrace;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -18,21 +19,21 @@ public class ImportDecisionDelivery {
     @Inject
     PendingImportFiles journal;
 
-    public void deliver(String key, Decision decision) {
+    public void deliver(ImportTrace trace, Decision decision) {
         switch (decision) {
-            case COMMIT -> files.commit(key);
-            case ABORT -> files.delete(key);
+            case COMMIT -> files.commit(trace);
+            case ABORT -> files.delete(trace);
             default -> throw new IllegalArgumentException("Для второй фазы необходимо решение");
         }
-        journal.acknowledge(key, decision);
-        LOG.info(() -> "2PC | Фаза 2 завершена | решение=" + decision + " | ключ=" + key);
+        journal.acknowledge(trace.key(), decision);
+        LOG.info(() -> "2PC | Фаза 2 завершена | решение=" + decision + trace.fields());
     }
 
-    public void deliverOrRetry(String key, Decision decision) {
+    public void deliverOrRetry(ImportTrace trace, Decision decision) {
         try {
-            deliver(key, decision);
+            deliver(trace, decision);
         } catch (RuntimeException e) {
-            LOG.warning("2PC | Фаза 2 будет повторена | решение=" + decision + " | ключ=" + key
+            LOG.warning("2PC | Фаза 2 будет повторена | решение=" + decision + trace.fields()
                     + " | ошибка=" + e.getClass().getSimpleName());
         }
     }

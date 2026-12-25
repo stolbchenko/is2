@@ -15,6 +15,7 @@ import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -39,30 +40,40 @@ public class TransactionRunner {
     EntityManager em;
 
     public <T> T serializable(Supplier<T> work) {
-        return runWithRetries(work, this::useSerializableIsolation);
+        return runWithRetries(attempt -> work.get(), this::useSerializableIsolation, null);
+    }
+
+    public <T> T serializableImport(ImportTrace trace, IntFunction<T> work) {
+        return runWithRetries(work, this::useSerializableIsolation, trace);
     }
 
     public <T> T readCommitted(Supplier<T> work) {
-        return runWithRetries(work, this::useReadCommittedIsolation);
+        return runWithRetries(attempt -> work.get(), this::useReadCommittedIsolation, null);
     }
 
-    private <T> T runWithRetries(Supplier<T> work, Runnable configureIsolation) {
+    private <T> T runWithRetries(IntFunction<T> work, Runnable configureIsolation, ImportTrace trace) {
         for (int attempt = 1; ; attempt++) {
             try {
-                return runOnce(work, configureIsolation);
+                return runOnce(work, configureIsolation, attempt);
             } catch (RuntimeException e) {
-                if (!isRetryable(e)) {
+                String reason = retryReason(e);
+                if (reason == null) {
                     throw e;
                 }
                 if (attempt >= MAX_ATTEMPTS) {
                     LOG.warning("Операция не выполнена за " + MAX_ATTEMPTS
-                            + " попыток из-за конфликтов параллельных транзакций");
+                            + " попыток из-за конфликтов параллельных транзакций"
+                            + (trace == null ? "" : trace.fields() + " | " + reason));
                     throw ApiException.concurrencyFailure(
                             "Операция конфликтует с одновременными изменениями других пользователей, "
                                     + "повторите попытку");
                 }
                 int next = attempt + 1;
-                LOG.fine(() -> "Конфликт транзакций, повтор операции, попытка " + next);
+                if (trace != null) {
+                    LOG.info(() -> "2PC | Повтор" + trace.fields() + " | " + reason + " | попытка=" + next);
+                } else {
+                    LOG.fine(() -> "Конфликт транзакций, повтор операции, попытка " + next);
+                }
                 pause(attempt);
             }
         }
@@ -82,12 +93,12 @@ public class TransactionRunner {
         });
     }
 
-    private <T> T runOnce(Supplier<T> work, Runnable configureIsolation) {
+    private <T> T runOnce(IntFunction<T> work, Runnable configureIsolation, int attempt) {
         begin();
         boolean committed = false;
         try {
             configureIsolation.run();
-            T result = work.get();
+            T result = work.apply(attempt);
             commit();
             committed = true;
             return result;
@@ -122,6 +133,10 @@ public class TransactionRunner {
 
 
     static boolean isRetryable(Throwable error) {
+        return retryReason(error) != null;
+    }
+
+    private static String retryReason(Throwable error) {
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Throwable> pending = new ArrayDeque<>();
         pending.push(error);
@@ -131,13 +146,13 @@ public class TransactionRunner {
                 continue;
             }
             if (OPTIMISTIC_LOCK.equals(t.getClass().getSimpleName())) {
-                return true;
+                return "причина=" + OPTIMISTIC_LOCK;
             }
             if (t instanceof SQLException sql) {
                 for (SQLException e = sql; e != null; e = e.getNextException()) {
                     String sqlState = e.getSQLState();
                     if (sqlState != null && RETRYABLE_SQL_STATES.contains(sqlState)) {
-                        return true;
+                        return "SQLState=" + sqlState;
                     }
                 }
             }
@@ -148,7 +163,7 @@ public class TransactionRunner {
                 pending.push(suppressed);
             }
         }
-        return false;
+        return null;
     }
 
     private void begin() {

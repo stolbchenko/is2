@@ -1,5 +1,6 @@
 package itmo.is1.storage;
 
+import itmo.is1.service.ImportTrace;
 import itmo.is1.service.ApiException;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,10 +30,10 @@ class ImportFileStorageFailureTest {
 
         ApiException error = assertThrows(ApiException.class, () -> {
             switch (operation) {
-                case "prepare" -> files.prepare("imports/test", new byte[]{1});
-                case "commit" -> files.commit("imports/test");
-                case "delete" -> files.delete("imports/test");
-                case "read" -> files.read("imports/test");
+                case "prepare" -> files.prepare(ImportTrace.forKey("imports/test"), new byte[]{1});
+                case "commit" -> files.commit(ImportTrace.forKey("imports/test"));
+                case "delete" -> files.delete(ImportTrace.forKey("imports/test"));
+                case "read" -> files.read(ImportTrace.forKey("imports/test"));
                 default -> throw new AssertionError(operation);
             }
         });

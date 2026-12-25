@@ -4,6 +4,7 @@ import jakarta.resource.ResourceException;
 import jakarta.resource.spi.ConnectionManager;
 import jakarta.resource.spi.ConnectionRequestInfo;
 import jakarta.resource.spi.ManagedConnection;
+import org.jboss.jca.adapters.jdbc.extensions.novendor.JDBC4ValidConnectionChecker;
 import org.jboss.jca.adapters.jdbc.local.LocalManagedConnection;
 import org.jboss.jca.adapters.jdbc.local.LocalManagedConnectionFactory;
 
@@ -20,6 +21,9 @@ public final class HikariManagedConnectionFactory extends LocalManagedConnection
         // IronJacamar checks the driver metadata before publishing its managed DataSource.
         setDriverClass(HikariPool.DRIVER_CLASS);
         setConnectionURL(HikariResourceAdapter.jdbcUrl());
+        // IronJacamar может повторно выдать обёртку без нового обращения к HikariCP.
+        setValidConnectionCheckerClassName(JDBC4ValidConnectionChecker.class.getName());
+        getValidConnectionCheckerProps().setProperty("pingTimeOut", "2");
         return super.createConnectionFactory(manager);
     }
 
