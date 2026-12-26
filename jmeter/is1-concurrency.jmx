@@ -82,6 +82,11 @@ props.put(&apos;ry&apos;, String.valueOf(-(run % 1000000000L)))
     props.put(it, new java.util.concurrent.atomic.AtomicInteger())
 }
 props.put(&apos;putHeights&apos;, java.util.Collections.synchronizedSet(new HashSet&lt;String&gt;()))
+props.put(&apos;recoveredCount&apos;, 0)
+props.put(&apos;recoveredHeights&apos;, new HashSet&lt;String&gt;())
+props.put(&apos;registrationWins&apos;, 0)
+props.put(&apos;registrationDuplicates&apos;, 0)
+props.remove(&apos;registrationWinnerPassword&apos;)
 log.info(&apos;IS1_JMETER_RUN=&apos; + run)
 SampleResult.setResponseData(&apos;run=&apos; + run + &apos;, ry=&apos; + props.get(&apos;ry&apos;), &apos;UTF-8&apos;)</stringProp>
         </JSR223Sampler>
@@ -1977,6 +1982,7 @@ vars.put(&apos;archiveStatus&apos;, &apos;SUCCESS&apos;)</stringProp>
           <stringProp name="HTTPSampler.path">/is1/api/imports/${archiveId}/file</stringProp>
           <stringProp name="HTTPSampler.method">GET</stringProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
           <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
@@ -3631,6 +3637,7 @@ vars.put(&apos;archiveId&apos;, op.id.toString())</stringProp>
           <stringProp name="HTTPSampler.path">/is1/api/imports/${archiveId}/file</stringProp>
           <stringProp name="HTTPSampler.method">GET</stringProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
           <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
@@ -3832,6 +3839,7 @@ vars.put(&apos;archiveId&apos;, op.id.toString())</stringProp>
           <stringProp name="HTTPSampler.path">/is1/api/imports/${archiveId}/file</stringProp>
           <stringProp name="HTTPSampler.method">GET</stringProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
           <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
@@ -11506,7 +11514,7 @@ assert props.get(&apos;registrationWins&apos;)==1 &amp;&amp; props.get(&apos;reg
         <stringProp name="filename"></stringProp>
       </ResultCollector>
       <hashTree/>
-      <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="Дерево результатов (View Results Tree)" enabled="true">
+      <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="Дерево результатов (View Results Tree)">
         <boolProp name="ResultCollector.error_logging">false</boolProp>
         <objProp>
           <name>saveConfig</name>
