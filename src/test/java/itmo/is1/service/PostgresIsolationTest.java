@@ -38,7 +38,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Реальные SQL и EclipseLink с локальными транзакциями. Каждому тесту выделяется своя схема. */
 @EnabledIfEnvironmentVariable(named = "IS1_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
 class PostgresIsolationTest {
     private String schema;
@@ -184,7 +183,7 @@ class PostgresIsolationTest {
             transactions.em = em;
             transactions.transaction = new UserTransaction() {
                 @Override public void begin() {
-                    em.clear(); // Как новый transaction-scoped persistence context в контейнере.
+                    em.clear();
                     em.getTransaction().begin();
                 }
                 @Override public void commit() { em.getTransaction().commit(); }

@@ -12,7 +12,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** Репозиторий в памяти сравнивает имена как PostgreSQL TRIM (только пробелы), как и настоящая БД. */
 class NameNormalizationTest {
 
     private final ServiceFixture f = new ServiceFixture();

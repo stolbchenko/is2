@@ -152,7 +152,6 @@ class PersonServiceAdminTest {
 
     @Test
     void responseTellsWhoMayEdit() {
-        // creationDate в БД ставит @PrePersist, в репозитории на памяти его нет
         InMemoryPersonRepository.setField(alicePerson, "creationDate", java.time.ZonedDateTime.now());
         assertTrue(PersonResponse.of(alicePerson, "alice", false).editable(), "владелец");
         assertFalse(PersonResponse.of(alicePerson, "bob", false).editable(), "чужой обычный пользователь");

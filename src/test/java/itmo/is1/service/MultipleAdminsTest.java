@@ -18,10 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Администраторов может быть сколько угодно: роль хранится у каждого пользователя отдельно и
- * назначается вручную в БД ({@code UPDATE app_user SET role = 'ADMIN' ...}).
- */
 class MultipleAdminsTest {
 
     private ServiceFixture f;

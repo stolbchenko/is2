@@ -23,7 +23,7 @@ const SAMPLE = [
 ];
 
 const MAX_SHOWN_ERRORS = 50;
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // как на сервере
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const formatSize = (bytes) => (bytes < 1024 * 1024
   ? `${Math.max(bytes / 1024, 0.1).toFixed(1)} КБ`
@@ -46,7 +46,6 @@ export default function ImportDialog({ onClose, onImported }) {
   const [error, setError] = useState(null);
   const [dragging, setDragging] = useState(false);
 
-  // Файл, брошенный мимо области загрузки, не должен открываться в браузере вместо приложения
   useEffect(() => {
     const ignore = (e) => e.preventDefault();
     window.addEventListener('dragover', ignore);

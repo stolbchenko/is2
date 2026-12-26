@@ -200,7 +200,6 @@ class ChangeLogTest {
         f.service.update(anna.getId(), ServiceFixture.withSame(anna, "Анна 2", "170"));
         f.service.update(anna.getId(), ServiceFixture.withSame(anna, "Анна 3", "170"));
 
-        // записи Анны: id 1 (создание), 3, 4, 5; запись 2 — создание Бориса
         assertEquals(List.of(5, 4), ids(f.journal().history(anna.getId(), 0, 2)));
         assertEquals(List.of(3, 1), ids(f.journal().history(anna.getId(), 1, 2)));
         assertEquals(4, f.journal().historyTotal(anna.getId()));

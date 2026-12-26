@@ -44,7 +44,6 @@ public class UniquenessRules {
     public record Position(Coordinates coordinates, Location location) {
     }
 
-    /** Проверяем итоговые позиции всей перепривязки до изменения управляемых JPA-сущностей. */
     public void requireUniqueReassignments(Map<Person, Position> replacements, Integer deletedId) {
         List<Integer> excludedIds = new ArrayList<>();
         excludedIds.add(deletedId);

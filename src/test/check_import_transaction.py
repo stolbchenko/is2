@@ -105,7 +105,6 @@ def main():
             assert 'COMMITTED' in [element.text for element in ElementTree.parse(output).iter()]
             print('Serialization retry: one committed Person, one history entry and original bytes in S3.')
 
-            # Observe phase 1 through a separate SQL session while the deferred trigger holds the transaction.
             hold_name = fixture + '_held'
             held_body = json.dumps([{'name': hold_name, 'coordinates': {'x': '46', 'y': '1'},
                                      'location': {'x': str(int(run, 16)), 'y': '3', 'z': '1'},
@@ -136,11 +135,9 @@ def main():
             assert 'COMMITTED' in [element.text for element in ElementTree.parse(output).iter()]
             print('Observed PREPARED before SQL commit, then COMMITTED with visible Person and original file.')
 
-            # State left if the process dies after PUT but before the SQL commit.
             orphan = 'imports/test-recovery-' + run
             assert object_request('PUT', orphan, output, body) == 200
             sql(f"INSERT INTO pending_import_file(storage_key, created_at) VALUES ('{orphan}', now() - interval '6 minutes')")
-            # Emulate losing phase 2 after the database already decided COMMIT.
             tag_xml = b'<Tagging xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><TagSet><Tag><Key>import-state</Key><Value>PREPARED</Value></Tag></TagSet></Tagging>'
             assert object_request('PUT', key + '?tagging', output, tag_xml) == 200
             sql(f"INSERT INTO pending_import_file(storage_key, decision) VALUES ('{key}', 'COMMIT')")

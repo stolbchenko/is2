@@ -13,7 +13,6 @@ import jakarta.inject.Inject;
 
 import java.util.List;
 
-/** Записи журнала пишутся в транзакции самого изменения: отменённое изменение не оставляет следа. */
 @ApplicationScoped
 public class ChangeLogService {
 

@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.logging.Logger;
 
-/** Local, one-shot fault injection for the lab defense. Disabled unless explicitly configured. */
 @ApplicationScoped
 public class ImportFailureDemo {
     private static final Logger LOG = Logger.getLogger(ImportFailureDemo.class.getName());
@@ -36,7 +35,6 @@ public class ImportFailureDemo {
         Path claimed = directory.resolve("claimed-" + transactionId);
         Path active = directory.resolve("active-" + transactionId);
         try {
-            // Moving within the directory ensures only one import consumes a command.
             Files.move(directory.resolve("next"), claimed);
         } catch (NoSuchFileException e) {
             return;

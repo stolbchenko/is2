@@ -68,7 +68,6 @@ button.primary {
   border-color: var(--accent);
 }
 
-/* Общий :hover выше светлый — без этого белый текст синих кнопок пропадает при наведении */
 nav button.active:hover:not(:disabled),
 button.primary:hover:not(:disabled) {
   background: #0860c4;

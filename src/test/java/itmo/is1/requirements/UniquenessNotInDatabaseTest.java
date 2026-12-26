@@ -13,10 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Требование ЛР2: новые ограничения уникальности (имя человека, новая локация и координаты внутри локации)
- * реализуются только в бизнес-логике и не должны быть отражены в БД.
- */
 class UniquenessNotInDatabaseTest {
 
     private static String schema() throws IOException {

@@ -43,7 +43,6 @@ class InMemoryPersonChangeRepository extends PersonChangeRepository {
         return matching(owner, personId).size();
     }
 
-    /** Записи журнала по порядку создания (в {@link #findPage} новые идут первыми). */
     List<PersonChange> inOrder() {
         return List.copyOf(saved);
     }

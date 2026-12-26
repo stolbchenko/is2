@@ -18,7 +18,6 @@ public class PersonChangeRepository {
 
     public PersonChange save(PersonChange change) {
         em.persist(change);
-        // flush сразу, чтобы записи шли в БД в порядке изменений и получали возрастающие id
         em.flush();
         return change;
     }
@@ -27,10 +26,6 @@ public class PersonChangeRepository {
         return em.find(PersonChange.class, id);
     }
 
-    /**
-     * Страница журнала, новые записи первыми. {@code owner == null} — записи по объектам всех
-     * владельцев; {@code personId == null} — по всем объектам.
-     */
     public List<PersonChange> findPage(User owner, Integer personId, int offset, int limit) {
         TypedQuery<PersonChange> query = em.createQuery(
                 "SELECT c FROM PersonChange c" + where(owner, personId) + " ORDER BY c.id DESC", PersonChange.class);

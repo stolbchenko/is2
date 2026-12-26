@@ -75,9 +75,7 @@
           <stringProp name="parameters"></stringProp>
           <stringProp name="filename"></stringProp>
           <stringProp name="cacheKey">true</stringProp>
-          <stringProp name="script">// Идентификатор прогона: все имена и координаты в сценарии уникальны для прогона,
-// поэтому сценарий можно запускать повторно на той же БД.
-long run = System.currentTimeMillis()
+          <stringProp name="script">long run = System.currentTimeMillis()
 props.put(&apos;run&apos;, String.valueOf(run))
 props.put(&apos;ry&apos;, String.valueOf(-(run % 1000000000L)))
 [&apos;uniq201&apos;, &apos;coord201&apos;, &apos;loc201&apos;, &apos;import200&apos;, &apos;del204&apos;, &apos;delUpd200&apos;, &apos;upd200&apos;, &apos;refDel204&apos;, &apos;ref201&apos;].each {
@@ -140,8 +138,7 @@ SampleResult.setResponseData(&apos;run=&apos; + run + &apos;, ry=&apos; + props.
             <stringProp name="parameters">200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -196,8 +193,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters">200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -252,8 +248,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters">200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1222,8 +1217,7 @@ if (prev.getResponseCode() != &apos;200&apos; || json.admin != true) {
             <stringProp name="parameters">201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1238,8 +1232,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters">upd</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр — префикс: сохраняем id объекта, его версию, id координат и локации в свойства для других групп
-def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
+            <stringProp name="script">def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
 props.put(Parameters + &apos;Id&apos;, json.id as String)
 props.put(Parameters + &apos;Version&apos;, json.version as String)
 props.put(Parameters + &apos;Coords&apos;, json.coordinates.id as String)
@@ -1283,8 +1276,7 @@ props.put(Parameters + &apos;Loc&apos;, json.location.id as String)</stringProp>
             <stringProp name="parameters">201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1299,8 +1291,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters">del</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр — префикс: сохраняем id объекта, его версию, id координат и локации в свойства для других групп
-def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
+            <stringProp name="script">def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
 props.put(Parameters + &apos;Id&apos;, json.id as String)
 props.put(Parameters + &apos;Version&apos;, json.version as String)
 props.put(Parameters + &apos;Coords&apos;, json.coordinates.id as String)
@@ -1344,8 +1335,7 @@ props.put(Parameters + &apos;Loc&apos;, json.location.id as String)</stringProp>
             <stringProp name="parameters">201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1360,8 +1350,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters">ref</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр — префикс: сохраняем id объекта, его версию, id координат и локации в свойства для других групп
-def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
+            <stringProp name="script">def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
 props.put(Parameters + &apos;Id&apos;, json.id as String)
 props.put(Parameters + &apos;Version&apos;, json.version as String)
 props.put(Parameters + &apos;Coords&apos;, json.coordinates.id as String)
@@ -1569,8 +1558,7 @@ props.put(Parameters + &apos;Loc&apos;, json.location.id as String)</stringProp>
             <stringProp name="parameters"></stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Сохраняем id объекта, его версию, id координат и локации в переменные потока
-if (prev.getResponseCode() == &apos;201&apos;) {
+            <stringProp name="script">if (prev.getResponseCode() == &apos;201&apos;) {
     def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
     vars.put(&apos;pid&apos;, json.id as String)
     vars.put(&apos;pver&apos;, json.version as String)
@@ -1584,8 +1572,7 @@ if (prev.getResponseCode() == &apos;201&apos;) {
             <stringProp name="parameters">201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1675,8 +1662,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters"></stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// После изменения версия выросла: удаление пойдёт уже с новой
-if (prev.getResponseCode() == &apos;200&apos;) {
+            <stringProp name="script">if (prev.getResponseCode() == &apos;200&apos;) {
     vars.put(&apos;pver&apos;, new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()).version as String)
 }</stringProp>
           </JSR223PostProcessor>
@@ -1686,8 +1672,7 @@ if (prev.getResponseCode() == &apos;200&apos;) {
             <stringProp name="parameters">200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1789,8 +1774,7 @@ assert j.name.endsWith(&apos;_изм&apos;) &amp;&amp; j.height == &apos;175.5&a
             <stringProp name="parameters">204</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -1837,9 +1821,7 @@ if (expected.contains(prev.getResponseCode())) {
             <stringProp name="parameters">crud</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Пишет файл импорта для этого потока. Параметр: &quot;crud&quot; — две уникальные записи,
-// &quot;overlap&quot; — запись с общим для всех потоков именем + запись с уникальным именем.
-import groovy.json.JsonOutput
+            <stringProp name="script">import groovy.json.JsonOutput
 
 def run = props.get(&apos;run&apos;)
 def ry = props.get(&apos;ry&apos;)
@@ -1868,8 +1850,7 @@ vars.put(&apos;importFile&apos;, file.absolutePath)</stringProp>
             <stringProp name="parameters">200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -2221,8 +2202,7 @@ prev.setSuccessful(true)</stringProp>
             <stringProp name="parameters">201 uniq201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -2233,8 +2213,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">201,409</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -2434,7 +2413,6 @@ import groovy.json.JsonOutput
 def p = [name:&quot;corrected2${props.get(&apos;run&apos;)}_${ctx.getThreadNum()+1}&quot;,hairColor:&apos;BLACK&apos;,height:&apos;170&apos;,coordinates:[x:(-(300000+ctx.getThreadNum())).toString(),y:props.get(&apos;ry&apos;)]]
 if (vars.get(&apos;nameRetryLoc&apos;)) p.locationId = vars.get(&apos;nameRetryLoc&apos;) as int
 else p.location = [x:(-(300000+ctx.getThreadNum())).toString(),y:&apos;1&apos;,z:props.get(&apos;ry&apos;)]
-// Победитель создаёт следующий объект: прежняя позиция уже занята им самим.
 if (vars.get(&apos;nameRetryLoc&apos;)) p.coordinates.x = (-(300100+ctx.getThreadNum())).toString()
 sampler.getArguments().getArgument(0).setValue(JsonOutput.toJson(p))</stringProp>
           </JSR223PreProcessor>
@@ -2670,8 +2648,7 @@ sampler.getArguments().getArgument(0).setValue(JsonOutput.toJson(p))</stringProp
             <stringProp name="parameters">201 coord201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -2682,8 +2659,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">201,409</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -3108,8 +3084,7 @@ assert j.location.id.toString() == props.get(&apos;updLoc&apos;)</stringProp>
             <stringProp name="parameters">201 loc201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -3120,8 +3095,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">201,409</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -3523,9 +3497,7 @@ assert j.location.id.toString() == vars.get(&apos;selectedLocationId&apos;); ass
             <stringProp name="parameters">overlap</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Пишет файл импорта для этого потока. Параметр: &quot;crud&quot; — две уникальные записи,
-// &quot;overlap&quot; — запись с общим для всех потоков именем + запись с уникальным именем.
-import groovy.json.JsonOutput
+            <stringProp name="script">import groovy.json.JsonOutput
 
 def run = props.get(&apos;run&apos;)
 def ry = props.get(&apos;ry&apos;)
@@ -3554,8 +3526,7 @@ vars.put(&apos;importFile&apos;, file.absolutePath)</stringProp>
             <stringProp name="parameters">200 import200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -3566,8 +3537,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">200,400</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -3747,9 +3717,7 @@ prev.setSuccessful(true)</stringProp>
             <stringProp name="parameters">retry</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Пишет файл импорта для этого потока. Параметр: &quot;crud&quot; — две уникальные записи,
-// &quot;overlap&quot; — запись с общим для всех потоков именем + запись с уникальным именем.
-import groovy.json.JsonOutput
+            <stringProp name="script">import groovy.json.JsonOutput
 
 def run = props.get(&apos;run&apos;)
 def ry = props.get(&apos;ry&apos;)
@@ -4195,8 +4163,7 @@ prev.setSuccessful(true)</stringProp>
             <stringProp name="parameters">200 upd200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -4207,8 +4174,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">200,409</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -4797,8 +4763,7 @@ assert j.items instanceof List</stringProp>
             <stringProp name="parameters">200 delUpd200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -4809,8 +4774,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">200,204,404,409</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -5222,8 +5186,7 @@ if (prev.getResponseCode() == &apos;409&apos; &amp;&amp; response.contains(&apos
             <stringProp name="parameters">201 ref201</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Параметр &quot;201 counterName&quot;: считаем ответы с этим кодом в общий счётчик (для итоговой проверки)
-def (code, counter) = Parameters.split(&apos; &apos;)
+            <stringProp name="script">def (code, counter) = Parameters.split(&apos; &apos;)
 if (prev.getResponseCode() == code) {
     props.get(counter).incrementAndGet()
 }</stringProp>
@@ -5234,8 +5197,7 @@ if (prev.getResponseCode() == code) {
             <stringProp name="parameters">201,204,404</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -11293,9 +11255,7 @@ if (json.total != 1 || ok != 1) {
             <stringProp name="parameters"></stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Из уникальных записей должна остаться только запись успешного импорта:
-// у отклонённых файлов не должно сохраниться ничего (атомарность импорта)
-def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
+            <stringProp name="script">def json = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
 if (json.total != props.get(&apos;import200&apos;).get()) {
     AssertionResult.setFailure(true)
     AssertionResult.setFailureMessage(&quot;Импорт неатомарен: уникальных записей в БД — ${json.total}, &quot;
@@ -11323,8 +11283,7 @@ if (json.total != props.get(&apos;import200&apos;).get()) {
             <stringProp name="parameters">200</stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Ожидаемые коды ответа передаются параметром: &quot;201,409&quot;. Всё остальное (в т. ч. 5xx) — ошибка.
-def expected = Parameters.split(&apos;,&apos;) as List
+            <stringProp name="script">def expected = Parameters.split(&apos;,&apos;) as List
 if (expected.contains(prev.getResponseCode())) {
     prev.setSuccessful(true)
 } else {
@@ -11375,8 +11334,7 @@ assert props.get(&apos;recoveredHeights&apos;).contains(j.height)</stringProp>
             <stringProp name="parameters"></stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Все операции шли по одной версии: успешна ровно одна — удаление (объекта нет) или изменение (объект изменён)
-int deleted = props.get(&apos;del204&apos;).get()
+            <stringProp name="script">int deleted = props.get(&apos;del204&apos;).get()
 int updated = props.get(&apos;delUpd200&apos;).get()
 String code = prev.getResponseCode()
 boolean consistent = deleted + updated == 1 &amp;&amp; (deleted == 1 ? code == &apos;404&apos;
@@ -11439,8 +11397,7 @@ if (json.total != created || props.get(&apos;refDel204&apos;).get() != 1) {
             <stringProp name="parameters"></stringProp>
             <stringProp name="filename"></stringProp>
             <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">// Координаты удалённого объекта должны остаться, если кто-то успел к ним привязаться, и исчезнуть, если нет
-def list = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
+            <stringProp name="script">def list = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString())
 boolean exists = list.any { (it.id as String) == props.get(&apos;refCoords&apos;) }
 boolean referenced = props.get(&apos;ref201&apos;).get() &gt; 0
 if (exists != referenced) {

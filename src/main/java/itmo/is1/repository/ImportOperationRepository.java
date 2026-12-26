@@ -30,7 +30,6 @@ public class ImportOperationRepository {
         return operation;
     }
 
-    /** Страница истории, новые операции первыми; {@code user == null} — операции всех пользователей. */
     public List<ImportOperation> findPage(User user, int offset, int limit) {
         TypedQuery<ImportOperation> query = user == null
                 ? em.createQuery("SELECT o FROM ImportOperation o ORDER BY o.id DESC", ImportOperation.class)

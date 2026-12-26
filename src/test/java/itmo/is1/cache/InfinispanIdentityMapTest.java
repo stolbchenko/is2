@@ -14,6 +14,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InfinispanIdentityMapTest {
     @Test
+    void competingInsertKeepsTheExistingCacheKey() {
+        ServerSession session = new ServerSession();
+        var descriptor = new RelationalDescriptor();
+        descriptor.setJavaClass(Person.class);
+        try (InfinispanL2Store store = new InfinispanL2Store()) {
+            session.setProperty(InfinispanL2Store.SESSION_PROPERTY, store);
+            var map = new InfinispanIdentityMap(2, descriptor, session, false);
+            var first = map.createCacheKey(1, new Person(), 1, 0);
+            var second = map.createCacheKey(1, new Person(), 1, 0);
+            assertNull(map.getCacheKeys().putIfAbsent(1, first));
+            assertSame(first, map.getCacheKeys().putIfAbsent(1, second));
+            assertSame(first, map.getCacheKeys().get(1));
+        }
+    }
+
+    @Test
     void separatesIdenticalIdsAndCountsByEntity() {
         ServerSession session = new ServerSession();
         try (InfinispanL2Store store = new InfinispanL2Store()) {

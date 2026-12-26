@@ -8,7 +8,6 @@ import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Загрузка плана настоящим JMeter и компиляция JSR223-скриптов без выполнения HTTP-запросов. */
 class CheckPlan {
     public static void main(String[] args) throws Exception {
         if (args.length != 2) throw new IllegalArgumentException("Аргументы: JMETER_DIR plan.jmx");

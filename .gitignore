@@ -1,4 +1,3 @@
-# build/ игнорируем, кроме готовых архивов для деплоя через git
 build/*
 !build/libs/
 build/libs/*
@@ -13,17 +12,13 @@ __pycache__/
 jmeter.log
 *.jtl
 
-# Секреты не коммитим — см. SETUP.md
 .env
 *.local
 
-# Хеши паролей администраторов — не коммитим
 reset_db_with_admins.sql
 
-# Конфиг WildFly с реальными учётными данными — не коммитим
 standalone.xml
 
-# IDE / macOS
 .idea/
 *.iml
 .DS_Store

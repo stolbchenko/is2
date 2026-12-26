@@ -25,7 +25,6 @@ class InMemoryPersonRepository extends PersonRepository {
         setField(entity, "id", id);
     }
 
-    /** Для полей без сеттера (id из БД, роль, назначаемая SQL-запросом). */
     static void setField(Object entity, String name, Object value) {
         try {
             Field field = entity.getClass().getDeclaredField(name);
@@ -92,7 +91,6 @@ class InMemoryPersonRepository extends PersonRepository {
         return find(id);
     }
 
-    /** Как {@code LOWER(TRIM(p.name))} в PostgreSQL: TRIM срезает только пробелы, но не табуляцию и т. п. */
     @Override
     public List<Person> findByNormalizedName(String normalizedName) {
         return persons.stream()
@@ -104,7 +102,6 @@ class InMemoryPersonRepository extends PersonRepository {
         return value.replaceAll("^ +| +$", "");
     }
 
-    // == как в SQL: -0.0 и 0.0 равны
     @Override
     public List<Coordinates> findCoordinatesByValue(float x, double y) {
         return coordinates.stream().filter(c -> c.getX() == x && c.getY() == y).toList();
@@ -138,7 +135,6 @@ class InMemoryPersonRepository extends PersonRepository {
         return locations.stream().filter(l -> l.getId().equals(id)).findFirst().orElse(null);
     }
 
-    /** Версия (@Version): 1 при вставке, +1 при каждом изменении. */
     @Override
     public Person save(Person person) {
         setField(person, "version", 1);

@@ -25,7 +25,6 @@ public record PersonRequest(
 
         Country nationality,
 
-        /** Версия объекта, которую видел клиент; обязательна при изменении, при создании не нужна. */
         Integer version
 ) {
 

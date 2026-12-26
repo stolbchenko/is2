@@ -14,7 +14,6 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Контракты пользовательских путей. HTTP-поведение проверяется отдельным прогоном JMeter. */
 class JmeterScenarioTest {
     private static Element root;
     private static List<Element> groups;

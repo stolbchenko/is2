@@ -124,7 +124,6 @@ public class PersonResource {
             throw ApiException.validation("changeId",
                     "Укажите запись журнала (changeId) и состояние (to: BEFORE или AFTER)");
         }
-        // откат разрешён только администратору, поэтому флаг editable всегда true
         return PersonResponse.of(service.rollback(id, request.changeId(), request.to()),
                 currentUser.getUsername(), true);
     }

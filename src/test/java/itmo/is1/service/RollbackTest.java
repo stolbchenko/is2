@@ -40,7 +40,6 @@ class RollbackTest {
         return entries().get(entries().size() - 1);
     }
 
-    /** Владелец вносит «плохое» изменение: имя и рост. */
     private PersonChange badEdit() {
         f.as(f.alice);
         f.service.update(anna.getId(), ServiceFixture.withSame(anna, "Нецензурное имя", "190"));
@@ -151,7 +150,7 @@ class RollbackTest {
         f.as(f.alice);
         f.service.update(anna.getId(), ServiceFixture.withSame(anna, "Анна Новая", "170"));
         PersonChange rename = lastEntry();
-        f.create(f.bob, "Анна"); // прежнее имя освободилось, и им воспользовались
+        f.create(f.bob, "Анна");
         int entriesBefore = entries().size();
         f.as(f.admin);
 
@@ -218,7 +217,7 @@ class RollbackTest {
         PersonChange bad = badEdit();
         f.as(f.admin);
 
-        ApiException e = rollbackFails(bad.getId(), RollbackTarget.AFTER); // текущее состояние и есть «после»
+        ApiException e = rollbackFails(bad.getId(), RollbackTarget.AFTER);
 
         assertEquals(400, e.getStatus());
         assertEquals("Объект уже находится в этом состоянии", e.getMessage());

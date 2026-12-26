@@ -121,7 +121,6 @@ public class PersonService {
         }
     }
 
-    /** {@code expectedVersion == null} — без проверки версии: откат применяет состояние к текущему объекту. */
     private Person modify(Integer id, PersonRequest request, ChangeAction action, String note,
                           Integer expectedVersion) {
         Person person = getForWrite(id);
@@ -147,10 +146,6 @@ public class PersonService {
         return merged;
     }
 
-    /**
-     * Откат к состоянию из журнала (только администратор) по тем же правилам, что и изменение.
-     * Координаты и локация ищутся по значению и создаются заново, только если их нет.
-     */
     public Person rollback(Integer id, Integer changeId, RollbackTarget target) {
         return transactions.serializable(() -> {
             if (!requireCurrentUser().isAdmin()) {
@@ -210,7 +205,6 @@ public class PersonService {
         });
     }
 
-    /** Все объекты файла создаются в одной транзакции (её открывает ImportService): при любой ошибке — ни одного. */
     @Transactional(TxType.MANDATORY)
     public List<Person> importAll(List<PersonImportRecord> records) {
         User owner = requireCurrentUser();

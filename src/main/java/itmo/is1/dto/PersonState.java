@@ -8,10 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Снимок редактируемых значений объекта для журнала и отката. Координаты и локация хранятся
- * по значению, а не по ID: к моменту отката они могут быть изменены или удалены.
- */
 public record PersonState(
         String name,
         String eyeColor,

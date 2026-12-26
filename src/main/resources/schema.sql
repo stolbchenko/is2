@@ -57,7 +57,6 @@ ALTER TABLE import_operation ADD COLUMN IF NOT EXISTS storage_key TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_import_operation_user ON import_operation (user_id);
 
--- Журнал координатора 2PC. Старые незавершённые резервирования восстанавливаются как PREPARING.
 CREATE TABLE IF NOT EXISTS pending_import_file (
     storage_key TEXT PRIMARY KEY,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,

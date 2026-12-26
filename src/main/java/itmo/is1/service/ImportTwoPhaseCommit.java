@@ -14,7 +14,6 @@ import java.util.logging.Logger;
 
 import static itmo.is1.storage.PendingImportFiles.Decision;
 
-/** Business-level two-phase protocol. PostgreSQL atomically commits its data and the decision. */
 @ApplicationScoped
 public class ImportTwoPhaseCommit {
     private enum FileVote { NOT_REQUESTED, UNCERTAIN, PREPARED }
@@ -49,7 +48,6 @@ public class ImportTwoPhaseCommit {
                     vote.set(FileVote.PREPARED);
                     demo.afterFilePrepared(trace);
                 }
-                // Do not announce a global COMMIT until PostgreSQL has actually committed.
                 journal.decideCommit(key);
                 return prepared;
             });

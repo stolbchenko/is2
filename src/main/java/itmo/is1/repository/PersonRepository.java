@@ -53,13 +53,12 @@ public class PersonRepository {
             em.persist(person.getCoordinates());
             em.persist(person.getLocation());
             em.persist(person);
-            em.flush(); // Сохраняем порядок записей файла.
+            em.flush();
         }
     }
 
     public Person update(Person person) {
         Person merged = em.merge(person);
-        // UPDATE выполняется сразу: так новая версия объекта (@Version) попадает в ответ клиенту
         em.flush();
         return merged;
     }

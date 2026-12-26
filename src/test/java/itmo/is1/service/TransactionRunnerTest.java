@@ -138,8 +138,6 @@ class TransactionRunnerTest {
 
     @Test
     void retriesWhenConflictIsInSuppressedExceptionOfRollback() {
-        // так Narayana сообщает об отказе PostgreSQL на COMMIT: RollbackException без cause,
-        // а LocalXAException → ResourceException → PSQLException(40001) — в suppressed
         RollbackException onCommit = new RollbackException("ARJUNA016053: Could not commit transaction.");
         Exception localXa = new Exception("IJ001156: Could not commit local transaction",
                 new SQLException("SQLException", new SQLException(

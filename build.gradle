@@ -19,12 +19,10 @@ sourceSets {
 dependencies {
     compileOnly 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
 
-    // Провайдер JPA и Infinispan загружаются из модулей WildFly.
     compileOnly 'org.eclipse.persistence:org.eclipse.persistence.jpa:4.0.2'
     compileOnly 'org.infinispan:infinispan-core-jakarta:14.0.24.Final'
     compileOnly 'org.infinispan:infinispan-component-annotations:14.0.24.Final'
 
-    // Jackson уже на classpath через RESTEasy/jjwt-jackson в рантайме; нужен только для компиляции маппера
     compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.15.3'
 
     implementation 'org.mindrot:jbcrypt:0.4'
@@ -38,7 +36,6 @@ dependencies {
     implementation 'software.amazon.awssdk:url-connection-client:2.31.60'
 
     hikariAdapterImplementation('com.zaxxer:HikariCP:6.3.3') {
-        // SLF4J is supplied by WildFly.
         exclude group: 'org.slf4j', module: 'slf4j-api'
     }
     hikariAdapterRuntimeOnly 'org.postgresql:postgresql:42.7.14'
@@ -76,7 +73,6 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
     def postgresUrl = providers.environmentVariable('IS1_TEST_JDBC_URL')
     inputs.property('postgresTestsEnabled', postgresUrl.map { !it.isBlank() }.orElse(false))
-    // Проверки живой БД выполняем при каждом явном запуске, даже если исходники не менялись.
     outputs.upToDateWhen { !postgresUrl.isPresent() }
 }
 

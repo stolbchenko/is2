@@ -114,7 +114,6 @@ def main():
         before = totals()
         print('CONTROL: 2 objects committed and original file downloaded.')
 
-        # 1. Stop the actual S3 service while PostgreSQL remains accessible.
         filename, body = fixture('s3')
         offset = args.server_log.stat().st_size
         try:
@@ -138,7 +137,6 @@ def main():
         assert object_request('GET', key, output) == 404
         wait_for(lambda: finished(key), args.recovery_timeout, 'abort after S3 restart')
 
-        # 2. Throw a real Java exception after S3 PREPARE and before the next database operation.
         filename, body = fixture('runtime')
         offset = args.server_log.stat().st_size
         arm('runtime-error')
@@ -160,7 +158,6 @@ def main():
         assert object_request('GET', key, output) == 404 and finished(key)
         print(f'RUNTIME: exception after successful S3 PUT; PostgreSQL and S3 online; both rolled back; key={key}')
 
-        # 3. Stop actual PostgreSQL when the S3 object has been prepared.
         filename, body = fixture('db')
         arm('pause-after-prepare')
         offset = args.server_log.stat().st_size
@@ -201,7 +198,6 @@ def main():
         assert object_request('GET', control_key, output) == 200 and output.read_bytes() == control_body
         assert sql(f"SELECT status FROM import_operation WHERE storage_key='{control_key}'") == 'SUCCESS'
 
-        # A fresh transaction also proves that the recovering connection pool is usable.
         filename, body = fixture('after')
         result = upload(base, token, filename, body, 200, 45)
         downloaded, _ = request(base, token, 'GET', f"/imports/{result['operationId']}/file")

@@ -2,7 +2,6 @@ package itmo.is1.service;
 
 import java.util.UUID;
 
-/** Контекст одного импорта. Ключ и номер операции появляются после соответствующих коммитов. */
 public final class ImportTrace {
     private final UUID requestId;
     private String key;

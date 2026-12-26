@@ -2,9 +2,10 @@ package itmo.is1.cache;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.identitymaps.CacheIdentityMap;
+import org.eclipse.persistence.internal.identitymaps.CacheKey;
+import org.eclipse.persistence.internal.identitymaps.LinkedCacheKey;
 import org.eclipse.persistence.internal.sessions.AbstractSession;
 
-/** Supplies storage for EclipseLink's shared identity map while retaining its cache policy. */
 public final class InfinispanIdentityMap extends CacheIdentityMap {
     private final boolean shared;
 
@@ -18,5 +19,24 @@ public final class InfinispanIdentityMap extends CacheIdentityMap {
 
     boolean isShared() {
         return shared;
+    }
+
+    @Override
+    public CacheKey createCacheKey(Object id, Object object, Object writeLockValue, long readTime) {
+        if (!shared) {
+            return super.createCacheKey(id, object, writeLockValue, readTime);
+        }
+        return new InfinispanCacheKey(id, object, writeLockValue, readTime);
+    }
+
+    private static final class InfinispanCacheKey extends LinkedCacheKey {
+        private InfinispanCacheKey(Object id, Object object, Object writeLockValue, long readTime) {
+            super(id, object, writeLockValue, readTime, false);
+        }
+
+        @Override
+        public boolean equals(CacheKey other) {
+            return other != null && super.equals(other);
+        }
     }
 }

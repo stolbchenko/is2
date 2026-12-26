@@ -41,7 +41,6 @@ final class InfinispanL2Store implements AutoCloseable {
         config.clustering().cacheMode(CacheMode.LOCAL);
         config.encoding().mediaType("application/x-java-object");
         config.statistics().enable();
-        // EclipseLink owns eviction and expiry. Infinispan must keep live CacheKey locks reachable.
         config.memory().storage(StorageType.HEAP).maxCount(-1);
         config.expiration().lifespan(-1).maxIdle(-1);
         String name = entity.getSimpleName();

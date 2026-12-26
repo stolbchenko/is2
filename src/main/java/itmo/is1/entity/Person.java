@@ -39,7 +39,6 @@ public class Person {
     @JoinColumn(name = "coordinates_id", nullable = false)
     private Coordinates coordinates;
 
-    // Заполняется в @PrePersist — он вызывается до проверки Bean Validation при persist
     @NotNull(message = "Дата создания не может быть null")
     @Column(name = "creation_date", nullable = false)
     private ZonedDateTime creationDate;

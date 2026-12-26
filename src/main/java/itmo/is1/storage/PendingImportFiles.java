@@ -11,7 +11,6 @@ import java.util.UUID;
 import static jakarta.transaction.Transactional.TxType.MANDATORY;
 import static jakarta.transaction.Transactional.TxType.REQUIRES_NEW;
 
-/** Durable coordinator journal. Decisions are immutable once committed. */
 @ApplicationScoped
 public class PendingImportFiles {
     public enum Decision { PREPARING, COMMIT, ABORT, ABSENT }
@@ -44,7 +43,6 @@ public class PendingImportFiles {
 
     @Transactional(MANDATORY)
     public void beginPrepare(String key) {
-        // Keep a row lock throughout the database participant's SERIALIZABLE transaction.
         int updated = em.createNativeQuery("""
                 UPDATE pending_import_file SET decision = 'PREPARING'
                 WHERE storage_key = ?1 AND decision = 'PREPARING'
@@ -56,9 +54,7 @@ public class PendingImportFiles {
 
     @Transactional(MANDATORY)
     public void decideCommit(String key) {
-        // Evaluate deferred constraints while the participant is still in PREPARE.
         em.createNativeQuery("SET CONSTRAINTS ALL IMMEDIATE").executeUpdate();
-        // The global COMMIT decision and the domain data become durable in the same commit.
         int updated = em.createNativeQuery("""
                 UPDATE pending_import_file SET decision = 'COMMIT', ready_at = CURRENT_TIMESTAMP
                 WHERE storage_key = ?1 AND decision = 'PREPARING'
@@ -70,8 +66,6 @@ public class PendingImportFiles {
 
     @Transactional(REQUIRES_NEW)
     public Decision decideAbort(String key, boolean uncertainUpload) {
-        // Wait for the database participant if its commit result is unknown.
-        // If it committed, the WHERE condition cannot match COMMIT.
         em.createNativeQuery("""
                 UPDATE pending_import_file
                 SET decision = 'ABORT', ready_at = CURRENT_TIMESTAMP
@@ -108,7 +102,6 @@ public class PendingImportFiles {
                 .setParameter(1, key).setParameter(2, decision.name()).executeUpdate();
     }
 
-    // Каждый проход таймера получает соединение в новой JTA-транзакции после обрыва связи.
     @Transactional(REQUIRES_NEW)
     @SuppressWarnings("unchecked")
     public List<String> recoverable() {

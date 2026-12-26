@@ -14,7 +14,6 @@ import jakarta.persistence.Table;
 
 import java.time.ZonedDateTime;
 
-/** Запись журнала. Ссылается на объект числом personId без внешнего ключа, чтобы пережить его удаление. */
 @Entity
 @Table(name = "person_change")
 public class PersonChange {
@@ -34,7 +33,6 @@ public class PersonChange {
     @JoinColumn(name = "actor_id", nullable = false)
     private User actor;
 
-    /** Владелец объекта на момент изменения — по нему определяется, кто видит запись. */
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;

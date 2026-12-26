@@ -5,7 +5,6 @@
                              https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
          version="6.0">
 
-    <!-- Клиентский роутинг SPA: неизвестные пути отдаём index.html -->
     <error-page>
         <error-code>404</error-code>
         <location>/index.html</location>

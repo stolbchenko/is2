@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Схема не должна ограничивать число администраторов: роль — обычная колонка у каждого пользователя. */
 class AdminRoleSchemaTest {
 
     private static String schema() throws IOException {

@@ -18,10 +18,8 @@ public final class HikariManagedConnectionFactory extends LocalManagedConnection
 
     @Override
     public Object createConnectionFactory(ConnectionManager manager) throws ResourceException {
-        // IronJacamar checks the driver metadata before publishing its managed DataSource.
         setDriverClass(HikariPool.DRIVER_CLASS);
         setConnectionURL(HikariResourceAdapter.jdbcUrl());
-        // IronJacamar может повторно выдать обёртку без нового обращения к HikariCP.
         setValidConnectionCheckerClassName(JDBC4ValidConnectionChecker.class.getName());
         getValidConnectionCheckerProps().setProperty("pingTimeOut", "2");
         return super.createConnectionFactory(manager);

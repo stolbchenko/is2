@@ -34,7 +34,6 @@ public class UpdatesEndpoint {
         SESSIONS.remove(session);
     }
 
-    // Рассылаем только после коммита: при откате (например, неудачном импорте) клиенты не дёргаются
     public void onPersonChanged(@Observes(during = TransactionPhase.AFTER_SUCCESS) PersonChangedEvent event) {
         String payload = "{\"action\":\"%s\",\"id\":%d}".formatted(event.action(), event.personId());
         SESSIONS.stream()

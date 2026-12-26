@@ -88,7 +88,6 @@ class ImportTwoPhaseCommitTest {
                 attempts++;
                 T result = work.apply(attempts);
                 if (retryOnce) {
-                    // SQL serialization rollback and normal retry with the same reservation.
                     attempts++;
                     uncommitted = null;
                     result = work.apply(attempts);

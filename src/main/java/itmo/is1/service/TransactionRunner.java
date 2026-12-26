@@ -180,7 +180,6 @@ public class TransactionRunner {
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            // RollbackException и т. п.: причина (в т. ч. ошибка сериализации) — в цепочке cause
             throw new TransactionFailedException(e);
         }
     }

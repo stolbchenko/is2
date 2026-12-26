@@ -24,7 +24,6 @@ export function getUsername() {
 }
 
 async function request(path, options = {}, readBody = (response) => response.json().catch(() => ({}))) {
-  // Для FormData Content-Type с boundary выставляет сам браузер
   const headers = options.body instanceof FormData
     ? { ...options.headers }
     : { 'Content-Type': 'application/json', ...options.headers };
@@ -95,11 +94,6 @@ export const api = {
 
 const RECONNECT_MAX_DELAY_MS = 10000;
 
-/**
- * Подписка на изменения от сервера. При обрыве связи (перезапуск сервера, сбой сети, прокси)
- * переподключается с нарастающей задержкой; после восстановления вызывает onReconnect, чтобы экран
- * перечитал данные: события, пришедшие во время обрыва, потеряны. Возвращает объект с close().
- */
 export function connectUpdates(onChange, onReconnect = () => {}) {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
   const url = `${protocol}://${window.location.host}/is1/ws/updates`;

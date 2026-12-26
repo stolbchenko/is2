@@ -8,7 +8,6 @@ import java.util.logging.Logger;
 
 import static itmo.is1.storage.PendingImportFiles.Decision;
 
-/** Phase two. The S3 operations and the acknowledgement can safely be repeated. */
 @ApplicationScoped
 public class ImportDecisionDelivery {
     private static final Logger LOG = Logger.getLogger(ImportDecisionDelivery.class.getName());

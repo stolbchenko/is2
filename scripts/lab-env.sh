@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Общие настройки для терминалов Helios. Файл s3.env хранится вне репозитория.
 umask 077
 runtime=${IS1_RUNTIME_DIR:-"$HOME/is2-runtime"}
 if [[ -f "$runtime/s3.env" ]]; then

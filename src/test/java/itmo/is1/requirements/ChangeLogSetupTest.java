@@ -15,10 +15,6 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Сверка настроек, которые не поймать обычными юнит-тестами и которые проявляются только на
- * живом сервере: схема БД журнала и регистрация сущностей в persistence.xml.
- */
 class ChangeLogSetupTest {
 
     private static String read(String path) throws IOException {
